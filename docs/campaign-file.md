@@ -78,7 +78,7 @@ Each scene has a `mode`: `story`, `battle` or `rest`. It's how the scene starts,
 
 ```jsonc
 {
-  "format": "daggersky.scenes/1",       // for a file of scenes on its own, brought in from the session's page
+  "format": "daggersky.scenes/1",       // for a file of scenes on its own, brought in from the session's page or “Import or export”
   "prep": {
     "secret": "Markdown.",
     "trackers": [{ "id": "trust", "name": "Trust", "max": 6, "note": "What happens as it rises" }],

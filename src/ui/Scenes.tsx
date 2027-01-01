@@ -54,14 +54,19 @@ function EditScene({ store, scene, all, onClose }: { store: CampaignStore; scene
   </Dialog>
 }
 
+/** Puts a scenes file into a session, in place of any scenes it had. */
+export async function putScenes(store: CampaignStore, c: Campaign, session: string, source: string) {
+  const { prep, scenes } = readScenes(source, session, c.scenes)
+  for (const x of inOrder(c.scenes, session)) if (!scenes.some((y) => y.id === x.id)) store.removeScene(x.id)
+  store.setPrep(prep); scenes.forEach((x) => store.setScene(x, 0))
+  await store.flush()
+  if (store.save === 'failed') throw new Error(store.saveError)
+}
+
 function BringIn({ store, c, session: s, onClose }: { store: CampaignStore; c: Campaign; session: Session; onClose: () => void }) {
   const [text, setText] = useState('')
   const t = useTask(), old = inOrder(c.scenes, s.id)
-  const save = () => t.run(() => {
-    const { prep, scenes } = readScenes(text, s.id, c.scenes)
-    for (const x of old) if (!scenes.some((y) => y.id === x.id)) store.removeScene(x.id)
-    store.setPrep(prep); scenes.forEach((x) => store.setScene(x, 0)); onClose()
-  })
+  const save = () => t.run(async () => { await putScenes(store, c, s.id, text); onClose() })
   return <Dialog title="Bring in scenes" onClose={onClose}>
     <p>Choose a scenes file, or paste one. {old.length > 0 && <strong>It replaces the {old.length} scenes already in “{s.title}”.</strong>}</p>
     <label class="button">Choose a file<input class="sr" type="file" accept=".json,application/json" onChange={async (e) => { const f = e.currentTarget.files?.[0]; if (f) setText(await f.text()) }} /></label>

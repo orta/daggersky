@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { deleteCampaign, findAccount, handleOf, SpaceBackend, type Account } from '../core/atproto'
 import { LocalBackend, type Person } from '../core/backend'
 import { changesFrom, idForSheet, matchCharacter, readFile, toBundle, type Parsed } from '../core/bundle'
-import { childrenOf, headOf, mainBranches, partyAt, shareProblem, withoutCharacter, withSheet, type Member } from '../core/history'
+import { chartRows, childrenOf, headOf, mainBranches, partyAt, shareProblem, withoutCharacter, withSheet, type Member } from '../core/history'
 import { packInvite } from '../core/links'
 import { emptySheet, newId, normalizeSheet, slugId, type Campaign, type Session, type Sheet } from '../core/model'
 import { CampaignStore } from '../core/store'
@@ -14,7 +14,8 @@ import { CardFields, ExperienceFields, GearFields, NumberFields, PersonFields, S
 import { srd } from '../core/srd'
 import { PhotoButtons, Portrait } from './Photo'
 import { PlayView } from './Play'
-import { SceneList } from './Scenes'
+import { inOrder } from '../core/scenes'
+import { putScenes, SceneList } from './Scenes'
 import { heritage, SheetView, Trackers } from './Sheet'
 import { useStore } from './useStore'
 
@@ -72,7 +73,7 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
       </div>
       {dialog === 'invite' && <InviteDialog store={store} c={c} account={account} onClose={() => setDialog('')} />}
       {dialog === 'people' && <PeopleDialog store={store} onClose={() => setDialog('')} />}
-      {dialog === 'file' && <FileDialog store={store} c={c} session={played} onClose={() => setDialog('')} />}
+      {dialog === 'file' && <FileDialog store={store} c={c} session={played} pathTo={(id) => campaignPath(did, campaignKey, id)} onClose={() => setDialog('')} />}
       {dialog === 'about' && <SettingsDialog store={store} c={c} account={account} onClose={() => setDialog('')} />}
     </main>
   )
@@ -314,13 +315,16 @@ const agentBrief = (json: string) => `Below is my Daggerheart campaign as a JSON
 
 ${json}`
 
-function FileDialog({ store, c, session, onClose }: { store: CampaignStore; c: Campaign; session?: Session; onClose: () => void }) {
+function FileDialog({ store, c, session, pathTo, onClose }: { store: CampaignStore; c: Campaign; session?: Session; pathTo: (session: string) => string; onClose: () => void }) {
   const [text, setText] = useState('')
   const [parsed, setParsed] = useState<Parsed>()
   const [skip, setSkip] = useState<Set<number>>(new Set())
   const t = useTask()
   const read = (s: string) => { setText(s); setParsed(undefined); setSkip(new Set()); t.setError(''); if (s.trim()) t.run(() => setParsed(readFile(s))) }
   const json = () => JSON.stringify(toBundle(c), null, 2)
+  const [into, setInto] = useState(session?.id ?? '')
+  const replaced = inOrder(c.scenes, into).length
+  const addScenes = () => t.run(async () => { if (parsed?.type !== 'scenes') return; await putScenes(store, c, into, parsed.source); onClose(); go(pathTo(into).slice(1)) })
   const changes = parsed?.type === 'campaign' ? changesFrom(c, parsed.campaign) : []
   const pick = (i: number) => setSkip((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n })
   const party = session ? partyAt(c.sessions, session.id) : []
@@ -357,7 +361,7 @@ function FileDialog({ store, c, session, onClose }: { store: CampaignStore; c: C
   return <Dialog title="Import or export" onClose={onClose} wide>
     <section>
       <h3>Bring something in</h3>
-      <p>Paste or choose a campaign file, a Heartforge export or a single character. You’ll see what would change before anything does.</p>
+      <p>Paste or choose a campaign file, a scenes file, a Heartforge export or a single character. You’ll see what would change before anything does.</p>
       <Field label="File contents" rows={5} value={text} onInput={read} />
       <label class="button">Choose a file<input type="file" class="sr" accept=".json,application/json" onChange={async (e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) read(await f.text()) }} /></label>
       <Problem text={t.error} />
@@ -372,6 +376,13 @@ function FileDialog({ store, c, session, onClose }: { store: CampaignStore; c: C
         <ul class="bare">{parsed.sheets.map((s, i) => <Row i={i} title={s.name} detail={`${heritage(s) || 'No class yet'}. ${matchCharacter(s, party) ? 'Replaces the sheet they have now' : 'Joins the party'}`} />)}</ul>
         <button class="primary" disabled={skip.size === parsed.sheets.length} onClick={addCharacters}>Add {parsed.sheets.length - skip.size} character{parsed.sheets.length - skip.size === 1 ? '' : 's'}</button>
       </>}
+      {parsed?.type === 'scenes' && (c.sessions.length === 0 ? <p>Scenes belong to a session, and this campaign has none yet.</p> : <>
+        <h4>{parsed.scenes.length === 1 ? 'One scene' : `${parsed.scenes.length} scenes`}</h4>
+        <p>{parsed.scenes.map((x) => x.title).join(', ')}.</p>
+        <Select label="Which session are they for?" value={into} options={chartRows(c).reverse().map(({ session: s, branch }) => ({ value: s.id, label: branch.kind === 'main' ? s.title : `${s.title} (${branch.name})` }))} onChange={setInto} />
+        {replaced > 0 && <p><strong>This replaces the {replaced === 1 ? 'scene' : `${replaced} scenes`} already in that session.</strong></p>}
+        <button class="primary" disabled={t.busy || !into} onClick={addScenes}>{replaced ? 'Replace the scenes' : 'Add the scenes'}</button>
+      </>)}
     </section>
     <section>
       <h3>Take it out</h3>

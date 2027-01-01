@@ -61,6 +61,7 @@ export function Home({ account }: { account: Account | null }) {
   const fromFile = (text: string) => t.run(() => {
     const r = readFile(text)
     if (r.type === 'campaign') return create(r.campaign)
+    if (r.type === 'scenes') throw new Error('That’s a file of scenes, and scenes belong to a session. Open the campaign, choose “Import or export”, and bring it in there.')
     const c = fresh(r.sheets.length === 1 ? 'New campaign' : 'New campaign', '')
     c.sessions[0].party = r.sheets.map((sheet, i) => ({ id: `character-${i + 1}`, sheet }))
     return create(c)

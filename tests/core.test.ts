@@ -456,6 +456,8 @@ describe('scenes and play', () => {
     expect(readScenes(JSON.stringify(file), 's1', scenes).scenes.every((s) => !scenes.some((x) => x.id === s.id))).toBe(true)
     expect(() => readScenes(JSON.stringify({ ...file, prep: {} }), 's2', [])).toThrow(/mentions the person “bess”/)
     expect(() => readScenes('{}', 's2', [])).toThrow(/isn’t a scenes file/)
+    expect(readFile(JSON.stringify(file))).toMatchObject({ type: 'scenes', scenes: scenes.map((s) => ({ title: s.title })) })
+    expect(() => readFile(JSON.stringify({ ...file, prep: {} }))).toThrow(/mentions the person “bess”/)
   })
   it('survives the campaign file, and is listed as a change', () => {
     const { prep, scenes } = readScenes(JSON.stringify(file), 's2', [])

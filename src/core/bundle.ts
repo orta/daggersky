@@ -3,7 +3,7 @@
 import { chartRows, findProblems } from './history'
 import { cleanId, normalizeSheet, slugId, TRAITS, type Branch, type Campaign, type Note, type Photo, type Session, type Sheet } from './model'
 import { cleanPhoto } from './photo'
-import { inOrder, normalizePlay, normalizePrep, normalizeScene, sceneProblems, type Play, type Prep, type Scene } from './scenes'
+import { inOrder, normalizePlay, normalizePrep, normalizeScene, readScenes, sceneProblems, SCENES_FORMAT, type Play, type Prep, type Scene } from './scenes'
 import { find, looseKey, srd } from './srd'
 
 export const FORMAT = 'daggersky.campaign/1'
@@ -175,18 +175,19 @@ function fromPlainBuilder(c: any): Sheet {
   })
 }
 
-export type Parsed = { type: 'campaign'; campaign: Campaign } | { type: 'characters'; sheets: Sheet[] }
+export type Parsed = { type: 'campaign'; campaign: Campaign } | { type: 'characters'; sheets: Sheet[] } | { type: 'scenes'; scenes: Scene[]; source: string }
 
 /** Work out what a pasted or dropped file is, and read it. */
 export function readFile(source: string): Parsed {
   let raw: any
   try { raw = JSON.parse(source.replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, '')) } catch { throw new Error('That isn’t valid JSON. Check the whole file was copied, including the last bracket.') }
   if (raw?.format === FORMAT) return { type: 'campaign', campaign: fromBundle(raw) }
+  if (raw?.format === SCENES_FORMAT) return { type: 'scenes', scenes: readScenes(source, 'any', []).scenes, source }
   const sheets = (Array.isArray(raw) ? raw : raw?.app === 'heartforge' && Array.isArray(raw.characters) ? raw.characters : [raw]).slice(0, 50).map((x: any) => {
     if (x?.app === 'heartforge') return fromHeartforge(x)
     if (x?.primaryWeapon !== undefined || x?.domainCards) return fromPlainBuilder(x)
     if (x?.name && x?.traits) return normalizeSheet(x)
-    throw new Error('This file isn’t a campaign or a character this site recognises. It reads campaign files, Heartforge exports and single character files.')
+    throw new Error('This isn’t a file this site recognises. It reads campaign files, scenes files, Heartforge exports and single character files.')
   })
   return { type: 'characters', sheets }
 }
