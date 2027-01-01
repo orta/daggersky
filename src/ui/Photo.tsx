@@ -33,9 +33,12 @@ export function PhotoDialog({ name, onSave, onClose }: { name: string; onSave: (
   const open = async (file?: File) => {
     if (!file) return
     setError('')
-    const url = URL.createObjectURL(file), img = new Image()
-    img.src = url
-    try { await img.decode(); setPicture(img); setCrop(START) } catch { setError('That picture couldn’t be opened. Try a JPEG or PNG.') } finally { URL.revokeObjectURL(url) }
+    try {
+      const img = new Image()
+      // Read as a data: URL, since the published site's security policy doesn't let pictures load from blob: ones.
+      img.src = await new Promise<string>((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result as string); r.onerror = () => fail(r.error); r.readAsDataURL(file) })
+      await img.decode(); setPicture(img); setCrop(START)
+    } catch { setError('That picture couldn’t be opened. Try a JPEG or PNG.') }
   }
   /** Moves the picture by a share of the square, staying inside it. */
   const move = (dx: number, dy: number) => setCrop((c) => {
