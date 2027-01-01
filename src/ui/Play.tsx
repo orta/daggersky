@@ -186,7 +186,7 @@ function Table(p: Shared & { play: Play; now: number }) {
         <button onClick={() => setPanel('rules')}>Look up <kbd>L</kbd></button>
         <button onClick={() => setPanel('end')}>End session</button>
       </div>
-      {store.save === 'failed' && <p class="problem" role="alert">Not saved to your account yet. It’s safe on this computer, and it’ll keep trying. {store.saveError}</p>}
+      {store.save === 'failed' && <p class="problem" role="alert">Not saved to your account yet. It’s safe on this computer, and it’ll keep trying. {store.signedOut ? <>You’ve been signed out. <a href="#/" target="_blank">Sign in from a new tab</a>, then come back to this one.</> : store.saveError}</p>}
     </header>
 
     <div class="stage" ref={main}>

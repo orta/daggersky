@@ -63,7 +63,7 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
         {!gm && c.profile.pitch && <p>{c.profile.pitch}</p>}
         <Chart campaign={c} did={did} campaignKey={campaignKey} current={edit === undefined ? played?.id : undefined} gm={store.role !== 'player'} />
         {gm && <p class="save" role="status">{store.save === 'saving' ? 'Saving…' : store.save === 'saved' ? 'All changes saved' : ''}</p>}
-        {store.save === 'failed' && <div class="problem" role="alert">Not saved. {store.saveError} <button onClick={() => store.retry()}>Try again</button></div>}
+        {store.save === 'failed' && <div class="problem" role="alert">Not saved. {store.saveError} {store.signedOut && <><a href="#/" target="_blank">Sign in from a new tab</a>, so you don’t lose what you’ve changed here. Then: </>} <button onClick={() => store.retry()}>Try again</button></div>}
       </div>
       <div class="main">
         {edit !== undefined ? <EditCampaign store={store} path={edit} back={campaignPath(did, campaignKey)} />

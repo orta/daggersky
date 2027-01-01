@@ -4,6 +4,7 @@ import type { Change } from './bundle'
 import { shareProblem } from './history'
 import { cleanPhoto } from './photo'
 import { normalizePlay, normalizePrep, normalizeScene, type Play, type Prep, type Scene } from './scenes'
+import { isSignedOut } from './session'
 import { normalizeSheet, type Branch, type Campaign, type Invite, type Note, type Photo, type Profile, type Session } from './model'
 
 /** Turns stored records back into a campaign, ignoring anything malformed. */
@@ -90,12 +91,14 @@ export class CampaignStore {
     this.running++
     this.chain = this.chain.then(async () => {
       try { await job(); if (this.running === 1 && !this.queued.size && !this.failed.size) this.save = 'saved' }
-      catch (e) { console.error(e); this.failed.set(slot, job); this.save = 'failed'; this.saveError = describeError(e) }
+      catch (e) { console.error(e); this.failed.set(slot, job); this.save = 'failed'; this.saveError = describeError(e); this.signedOut = isSignedOut(e) }
       finally { this.running--; this.emit() }
     })
   }
   private failed = new Map<string, () => Promise<void>>()
   saveError = ''
+  /** The last save failed because the sign-in has gone, so trying again won't help until they sign in. */
+  signedOut = false
   retry() { const jobs = [...this.failed]; this.failed.clear(); jobs.forEach(([slot, job]) => { if (!this.queued.has(slot)) this.queue(slot, job) }) }
   async flush() { for (const slot of [...this.queued.keys()]) this.run(slot); await this.chain }
 
@@ -250,6 +253,7 @@ export async function createCampaign(backend: Backend, c: Campaign) {
 
 export function describeError(e: unknown): string {
   const code = (e as any)?.error ?? '', msg = (e as Error)?.message ?? String(e)
+  if (isSignedOut(e)) return 'You’ve been signed out, perhaps from another tab. Sign in again to carry on.'
   if (code === 'SpaceNotFound') return 'This campaign doesn’t exist, or the GM hasn’t added your account to it yet.'
   if (code === 'SpaceDeleted') return 'The GM has deleted this campaign.'
   if (code === 'MethodNotImplemented' || /not implemented|XRPCNotSupported/i.test(code + msg)) return 'Your account’s server doesn’t support atproto spaces yet. Ask whoever runs it to update, or keep the campaign on this device for now.'

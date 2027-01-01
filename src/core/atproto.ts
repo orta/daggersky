@@ -3,6 +3,7 @@ import { listSpaces, memberspace, MemberspacePolicyManager, SpaceManager, Spaces
 import { BrowserOAuthClient, buildAtprotoLoopbackClientMetadata, type OAuthSession } from '@atproto/oauth-client-browser'
 import { clientMetadata, COLLECTIONS, GM_SPACE, HANDLE_RESOLVER, IS_TEST_NETWORK, nsid, PARTY_SPACE, PLC_URL, SCOPE, type Collection } from '../config'
 import type { Backend, Person, Rec, Scope } from './backend'
+import { agentFor, isSignedOut } from './session'
 
 type Did = `did:${string}:${string}`
 const any = (c: Collection) => l.record('any', nsid(c), l.object({}))
@@ -29,17 +30,18 @@ const client = () => (oauth ??= new BrowserOAuthClient({
     : clientMetadata(siteUrl())) as any,
 }))
 
-export interface Account { did: Did; handle: string; client: Client; session: OAuthSession }
+export interface Account { did: Did; handle: string; client: Client; agent: Pick<OAuthSession, 'did' | 'fetchHandler'> }
 async function account(session: OAuthSession): Promise<Account> {
-  return { did: session.did as Did, handle: await handleOf(session.did), client: new Client(session), session }
+  const agent = agentFor(client(), session.did)
+  return { did: session.did as Did, handle: await handleOf(session.did), client: new Client(agent), agent }
 }
 /** Picks up an earlier sign-in, or finishes one that's just come back. Returns where to go next. */
 export async function resume(): Promise<{ account: Account; returnTo?: string } | undefined> {
-  const r = await client().init()
+  const r = await client().init().catch((e) => { if (isSignedOut(e)) return undefined; throw e })
   return r && { account: await account(r.session), returnTo: 'state' in r && r.state ? r.state : undefined }
 }
 export const signIn = (handle: string) => client().signInRedirect(handle.trim().replace(/^@/, ''), { state: location.hash || '#/' })
-export const signOut = (a: Account) => a.session.signOut()
+export const signOut = (a: Account) => client().revoke(a.did)
 
 /* ---- People ---- */
 
@@ -156,5 +158,5 @@ export class SpaceBackend implements Backend {
 }
 
 export async function deleteCampaign(a: Account, key: string) {
-  for (const type of [PARTY_SPACE, GM_SPACE]) await new SpaceManager(a.session as any, `at:space/${a.did}/${type}/${key}` as any).deleteSpace()
+  for (const type of [PARTY_SPACE, GM_SPACE]) await new SpaceManager(a.agent as any, `at:space/${a.did}/${type}/${key}` as any).deleteSpace()
 }

@@ -58,7 +58,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--blue); width: 1.15
 .pair { display: grid; grid-template-columns: 1fr 7rem; gap: .7rem; align-items: end; }
 .bonus { padding-bottom: .6rem; }
 .extra { display: grid; gap: .5rem; border-left: 3px solid var(--line); padding-left: .9rem; }
-.problem { color: var(--bad); font-weight: 700; }
+.problem { color: var(--bad); font-weight: 700; } .problem a { color: inherit; }
 .problem:empty { display: none; }
 .banner { padding: .8rem clamp(1rem, 3vw, 2rem); }
 input.link, .rows select { min-height: 0; }
