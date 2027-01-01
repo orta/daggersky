@@ -17,7 +17,7 @@ Sharing a session moves it from the second space to the first. The GM's server e
 
 **Invites need no account.** An invite link opens a character wizard. The finished character comes back as another link, which the GM opens to add it. Both links carry their contents after the `#`, which browsers don't send to servers.
 
-**An AI agent can edit a campaign directly.** "Edit campaign" shows the GM every record as a raw JSON file. An agent with a browser, such as the one in the Claude app, can read and change them there. "Copy instructions for an agent" gives you a message to start it off. See [docs/campaign-file.md](docs/campaign-file.md#editing-the-raw-files).
+**An AI agent can edit a campaign directly.** "Edit campaign" shows the GM every record as a raw JSON file. An agent with a browser, such as the one in the Claude app, can read and change them there. "Copy instructions for an agent" gives you a message to start it off. "Use your campaigns with Claude", on the home page, makes `daggersky-context.md` for a Claude project, covering all of them. See [docs/campaign-file.md](docs/campaign-file.md#editing-the-raw-files).
 
 ## Publish it
 

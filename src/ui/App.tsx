@@ -4,6 +4,7 @@ import { resume, signOut, type Account } from '../core/atproto'
 import { describeError } from '../core/store'
 import { AddCharacter } from './AddCharacter'
 import { CampaignPage } from './CampaignPage'
+import { ClaudePage } from './Claude'
 import { Home, SignIn } from './Home'
 import { Wizard } from './Wizard'
 
@@ -41,6 +42,7 @@ export function App() {
   let body
   if (page === 'invite' && a) body = <Wizard key={a} link={a} express={express} />
   else if (account === undefined && !(page === 'c' && a === 'local')) body = <p class="loading" role="status">Opening…</p>
+  else if (page === 'claude') body = <ClaudePage account={account ?? null} />
   else if (page === 'add' && a) body = <AddCharacter key={a} link={a} account={account ?? null} />
   else if (page === 'c' && a && b) {
     body = a === 'local' || account

@@ -83,6 +83,14 @@ export async function listCampaigns(a: Account): Promise<Listing[]> {
   return out
 }
 
+/** The campaigns this account can open, by name. */
+export const myCampaigns = async (a: Account) => Promise.all((await listCampaigns(a)).map(async (f) => {
+  try {
+    const { party } = await new SpaceBackend(a, f.did, f.key).load()
+    return { ...f, found: true, name: String(party.find((r) => r.collection === 'campaign')?.value.name ?? 'Untitled campaign') }
+  } catch { return { ...f, found: false, name: 'Campaign not available' } }
+}))
+
 /** Both spaces are groups. The GM's starts with no one else in it. */
 export async function createSpaces(a: Account, key: string) {
   for (const type of [TYPES.gm, TYPES.party]) await spaces.createSpace(a.client.agent, type, { skey: key, policy: memberspace.policy.$build({}) })

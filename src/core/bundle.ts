@@ -13,6 +13,8 @@ export interface Bundle {
   campaign: { name: string; pitch: string }
   branches: Branch[]
   sessions: (Omit<Session, 'party'> & { notes?: string; fear?: number; party: Session['party']; scenes?: Omit<Scene, 'session' | 'order'>[]; prep?: Omit<Prep, 'id'>; play?: Omit<Play, 'id'> })[]
+  /** The GM's notes on the campaign as a whole. */
+  campaignNotes?: string
   characterNotes: Record<string, string>
   /** Character id to a small JPEG, as a data: URL. */
   photos?: Record<string, string>
@@ -34,6 +36,7 @@ export function toBundle(c: Campaign): Bundle {
       id: s.id, branch: s.branch, parent: s.parent, title: s.title, status: s.status, playedOn: s.playedOn, shared: s.shared,
       summary: s.summary, notes: note(`session.${s.id}`)?.body || undefined, fear: note(`session.${s.id}`)?.fear, party: s.party, ...planOf(c, s.id),
     })),
+    campaignNotes: note('campaign')?.body || undefined,
     characterNotes: Object.fromEntries(c.notes.filter((n) => n.id.startsWith('character.') && n.body).map((n) => [n.id.slice(10), n.body])),
     photos: c.photos.length ? Object.fromEntries(c.photos.map((p) => [p.id, p.image])) : undefined,
   }
@@ -65,6 +68,7 @@ export function fromBundle(raw: any): Campaign {
       }),
     }
   })
+  if (typeof raw.campaignNotes === 'string' && raw.campaignNotes) notes.push({ id: 'campaign', body: text(raw.campaignNotes) })
   for (const [id, body] of Object.entries(raw.characterNotes ?? {})) if (typeof body === 'string' && body) notes.push({ id: `character.${cleanId(id)}`, body: text(body) })
   const photos: Photo[] = Object.entries(raw.photos ?? {}).flatMap(([id, v]) => { const image = cleanPhoto(v); return image ? [{ id: cleanId(id), image, shared: false }] : [] })
   const c: Campaign = {
@@ -120,7 +124,7 @@ export function changesFrom(now: Campaign, next: Campaign): Change[] {
     const old = now.notes.find((x) => x.id === n.id)
     if (same(old, n)) continue
     const [type, id] = [n.id.slice(0, n.id.indexOf('.')), n.id.slice(n.id.indexOf('.') + 1)]
-    const name = type === 'session' ? next.sessions.find((s) => s.id === id)?.title
+    const name = n.id === 'campaign' ? 'The whole campaign' : type === 'session' ? next.sessions.find((s) => s.id === id)?.title
       : next.sessions.flatMap((s) => s.party).find((e) => e.id === id)?.sheet?.name
     out.push({ kind: 'note', label: name ?? id, detail: old ? 'GM notes changed' : 'GM notes added', value: n })
   }

@@ -104,8 +104,8 @@ export function CopyButton({ text, label, primary }: { text: string | (() => str
   )
 }
 
-export const saveFile = (name: string, text: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+export const saveFile = (name: string, text: string, type = 'application/json') => {
+  const url = URL.createObjectURL(new Blob([text], { type }))
   Object.assign(document.createElement('a'), { href: url, download: name }).click()
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }

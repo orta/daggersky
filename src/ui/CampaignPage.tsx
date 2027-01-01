@@ -310,7 +310,7 @@ const agentBrief = (json: string) => `Below is my Daggerheart campaign as a JSON
 
 - Keep every "id", "branch" and "parent" exactly as it is. New ids use lowercase letters, numbers and hyphens.
 - A session holds only the sheets that changed in it. Anyone not listed carries over from the session in "parent". To change a character, put their complete sheet in the "party" of the session where the change happened.
-- "summary" is read by the players. "notes" and "characterNotes" are for me alone: never copy anything from them into a summary, title or sheet. The same goes for "scenes", "prep" and "play", which hold my plans and how a session went.
+- "summary" is read by the players. "notes", "campaignNotes" and "characterNotes" are for me alone: never copy anything from them into a summary, title or sheet. The same goes for "scenes", "prep" and "play", which hold my plans and how a session went.
 - New sessions should have "shared": false, so I can check them first.
 
 ${json}`
@@ -403,6 +403,7 @@ function SettingsDialog({ store, c, account, onClose }: { store: CampaignStore; 
   return <Dialog title="Settings" onClose={onClose}>
     <Field label="Campaign name" value={c.profile.name} max={200} onInput={(name) => store.setProfile({ ...c.profile, name })} />
     <Field label="Pitch" hint="People you invite and everyone in the party can see this." rows={3} max={4000} value={c.profile.pitch} onInput={(pitch) => store.setProfile({ ...c.profile, pitch })} />
+    <Field label="GM notes on the whole campaign" hint="Recurring people, places, secrets and house rules. Never shown to players." rows={6} max={100000} value={c.notes.find((n) => n.id === 'campaign')?.body ?? ''} onInput={(body) => store.setNote({ id: 'campaign', body })} />
     <h3>Branches</h3>
     {c.branches.map((b) => <Field label={b.kind === 'main' ? (main.length > 1 ? 'Main line' : 'Main story') : 'One-off'} value={b.name} max={200} onInput={(name) => store.setBranch({ ...b, name })} />)}
     <section class="danger-zone">

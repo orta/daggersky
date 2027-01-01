@@ -32,6 +32,7 @@ One JSON document that holds a whole campaign. Export it from "Import or export"
       ]
     }
   ],
+  "campaignNotes": "Markdown. GM only. About the campaign as a whole",  // optional
   "characterNotes": { "violet": "GM only." },
   "photos": { "violet": "data:image/jpeg;base64,…" }  // optional, 192 pixels square. Leave out to keep the ones there
 }
@@ -114,6 +115,7 @@ Only a scene's `title` is needed. Foes whose `type` starts with "Minion" are tra
 | `party/campaign/self` | Name and pitch |
 | `party/branch/<id>`, `gm/branch/<id>` | A branch. In `party` once any of its sessions is shared |
 | `party/session/<id>`, `gm/session/<id>` | A session. `party` is shared, `gm` is hidden |
+| `gm/note/campaign` | GM notes on the whole campaign |
 | `gm/note/session.<id>`, `gm/note/character.<id>` | GM notes, and the GM's Fear |
 | `gm/scene/<id>` | A scene, as above, with the `session` it's in and its `order`, counted from 0 |
 | `gm/prep/<session id>` | What that session's scenes share |

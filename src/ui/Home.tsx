@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { createSpaces, handleOf, listCampaigns, signIn, SpaceBackend, type Account } from '../core/atproto'
+import { createSpaces, handleOf, myCampaigns, signIn, type Account } from '../core/atproto'
 import { LocalBackend } from '../core/backend'
 import { readFile } from '../core/bundle'
 import { newId, type Campaign } from '../core/model'
@@ -39,13 +39,9 @@ export function Home({ account }: { account: Account | null }) {
     setList(account ? undefined : local)
     if (account) loading.run(async () => {
       try {
-        const found = await listCampaigns(account)
-        const remote = await Promise.all(found.map(async (f) => {
+        const remote = await Promise.all((await myCampaigns(account)).map(async (f) => {
           const where = f.mine ? 'You run this' : `Run by @${await handleOf(f.did)}`
-          try {
-            const { party } = await new SpaceBackend(account, f.did, f.key).load()
-            return { ...f, name: party.find((r) => r.collection === 'campaign')?.value.name ?? 'Untitled campaign', where }
-          } catch { return { ...f, name: 'Campaign not available', where: `${where}. It may have been deleted, or your access removed` } }
+          return { ...f, where: f.found ? where : `${where}. It may have been deleted, or your access removed` }
         }))
         setList([...remote, ...local])
       } catch (e) { setList(local); throw e }
@@ -82,6 +78,7 @@ export function Home({ account }: { account: Account | null }) {
           : list.length === 0 ? <p>None yet. Start one below, or open the link your GM sent you.</p>
           : <ul class="entries">{list.map((c) => <li><a href={campaignPath(c.did, c.key)}><strong>{c.name}</strong><span>{c.where}</span></a></li>)}</ul>}
         <Problem text={loading.error} />
+        {account && list && list.length > 0 && <p><a href="#/claude">Use your campaigns with Claude</a></p>}
 
         <form class="panel" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(fresh(name.trim(), pitch.trim())) }}>
           <h3>{account ? 'Start a campaign' : 'Try it without an account'}</h3>

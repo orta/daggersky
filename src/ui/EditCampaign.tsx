@@ -1,48 +1,10 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
+import { RULES, SCENES } from '../core/context'
 import { CampaignFiles, type Files } from '../core/files'
 import { describeError, type CampaignStore } from '../core/store'
 import { siteLink } from './App'
 import { CopyButton, Field, Problem } from './bits'
 import { PhotoButtons, Portrait } from './Photo'
-
-const RULES = [
-  'Changes are an object of paths and contents, like { "party/session/session-1": { … } }. Files you leave out aren’t touched. null deletes a file.',
-  'Each file is replaced by what you write, so start from its current contents and include all of them.',
-  'The players can read everything under party. Only the GM and co-GMs can read gm. Never copy anything from gm into party unless asked to.',
-  'A session’s party lists only the characters who changed in it, each with a whole sheet. Everyone else carries over from the session in parent. { "id": "…", "left": true } takes someone out.',
-  'To share a hidden session, write it under party/session and set its gm/session path to null in the same save. Its branch and every session before it have to be in party too. Put new sessions in gm/session.',
-  'Each save answers with an undo: save that to put things back.',
-]
-
-/** How to plan a session so that “Play this session” can run it. */
-const SCENES = `Plans for a session are gm/scene/<id>, one file for each scene, and gm/prep/<session id>, which holds what those scenes share. The GM runs the session from them, so write short lines that can be read at a glance and said aloud.
-
-"gm/scene/session-2-tavern": {
-  "session": "session-2", "order": 0, "title": "The tavern", "part": "Act 1", "minutes": 15,
-  "mode": "story",                      // or "battle", or "rest"
-  "must": "They hear about the missing bell.",   // the one thing that has to happen
-  "read": "Read aloud to the players.",
-  "beats": ["What happens, in order"],
-  "steer": ["How to get them there, with a line to say"],
-  "rolls": [{ "what": "Spot the thief", "trait": "Instinct", "difficulty": 12, "then": "Clue 1", "fail": "He sees them first" }],
-  "trouble": [{ "if": "They start a fight", "then": "The landlady steps in" }],
-  "moveOn": { "when": "someone asks about the bell", "say": "Outside, it starts to rain." },
-  "cast": ["bess"], "clues": ["bell"],  // ids from the prep file
-  "hooks": [{ "who": "<character id>", "text": "A moment for this character" }],
-  "foes": [{ "foe": "rat", "count": 4 }], "win": "the rats are gone", "lose": "they wake up outside",
-  "optional": false, "cut": "What to drop if time is short", "endings": false, "notes": "Anything else, in markdown"
-}
-"gm/prep/session-2": {
-  "secret": "What's really going on.",
-  "trackers": [{ "id": "trust", "name": "Trust", "max": 6, "note": "What happens as it rises" }],
-  "clues": [{ "id": "bell", "text": "The bell was stolen", "find": "Instinct 12, or ask Bess" }],
-  "cast": [{ "id": "bess", "name": "Bess", "who": "The landlady", "wants": "To keep the pub", "play": "Brisk and kind", "lines": ["Not in my pub."] }],
-  "foes": [{ "id": "rat", "name": "Giant rat", "type": "Minion (3)", "difficulty": 10, "hp": 1, "stress": 1, "attack": -2, "weapon": "Bite, Melee, 2 physical", "features": [{ "name": "…", "text": "…" }] }],
-  "endings": [{ "when": "They let the thief go", "text": "…" }],
-  "fixes": [{ "problem": "They miss every clue", "fix": "…" }]
-}
-
-Foes that aren't minions also need "major" and "severe" damage thresholds. Only "session" and "title" are needed in a scene, and nothing is in prep: leave out what you don't have. Save a session's prep file with its scenes, since scenes can only mention people, clues and foes that are in it. gm/play/<session id> is the record of a game being run. Read it to see how a session went, but don't change it.`
 
 const prompt = (link: string) => `Help me edit my Daggerheart campaign. It's open to you as raw JSON files at:
 
@@ -105,7 +67,7 @@ export function EditCampaign({ store, path, back }: { store: CampaignStore; path
       <h2>Edit campaign</h2>
       <p>These are the campaign’s raw files, as JSON. An AI agent with a browser can read and change them here, and so can you. Saving changes the campaign straight away.</p>
       <p class="hint">An agent you send here can read everything, including your GM notes and hidden sessions.</p>
-      <div class="actions"><CopyButton primary text={() => prompt(link)} label="Copy instructions for an agent" /><a href={back}>Back to the campaign</a></div>
+      <div class="actions"><CopyButton primary text={() => prompt(link)} label="Copy instructions for an agent" /><a href="#/claude">Get a file for a Claude project</a><a href={back}>Back to the campaign</a></div>
     </header>
 
     <section>

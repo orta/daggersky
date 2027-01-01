@@ -69,7 +69,7 @@ form { display: grid; gap: .9rem; }
 
 .narrow { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; gap: 1.2rem; }
 .narrow.wide { max-width: 62rem; }
-.narrow > button { justify-self: start; }
+.narrow > button { justify-self: start; } .claude section { display: grid; gap: .6rem; min-width: 0; }
 .two { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin-top: .6rem; }
 
 .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 80vh; }
