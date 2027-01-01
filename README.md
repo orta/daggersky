@@ -32,16 +32,16 @@ The workflow works out the site's address and writes `client-metadata.json`, whi
 ## Work on it
 
 ```
-npm install
-npm run dev      # http://127.0.0.1:5173 (use this address: sign-in won't work on localhost)
-npm test
+yarn install
+yarn dev         # http://127.0.0.1:5173 (use this address: sign-in won't work on localhost)
+yarn test
 ```
 
 - `src/core` has no interface code: the history, rules, file formats and storage.
 - `src/ui` is the interface, in Preact.
 - `lexicons` describes the records. They aren't published anywhere yet, and the app doesn't need them to be.
 - `docs/campaign-file.md` describes the import and export format, for people and AI assistants.
-- `npm run srd -- ../daggerheart-srd` rebuilds the rules data.
+- `yarn srd ../daggerheart-srd` rebuilds the rules data.
 
 ## Good to know
 
