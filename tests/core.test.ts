@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { changesFrom, fromBundle, readFile, toBundle } from '../src/core/bundle'
+import { CampaignFiles } from '../src/core/files'
 import { branchSessions, chartRows, findProblems, headOf, partyAt, shareProblem, withoutCharacter, withSheet } from '../src/core/history'
 import { pack, packCharacter, unpack, unpackCharacter } from '../src/core/links'
 import { emptySheet, normalizeSheet, slugId, type Campaign, type Session, type Sheet } from '../src/core/model'
@@ -165,5 +166,111 @@ describe('store', () => {
     m.fail = false; st.retry(); await st.flush()
     expect(st.save).toBe('saved')
     expect(m.data.get('party/session/s1')!.value.summary).toBe('kept')
+  })
+})
+
+describe('editing files directly', () => {
+  const open = async () => {
+    const c = campaign()
+    c.sessions[3] = { ...c.sessions[3], shared: false }
+    c.notes = [{ id: 'session.s1', body: 'the diamond is cursed', fear: 2 }]
+    const m = new Memory(); await createCampaign(m, c)
+    const store = new CampaignStore(m); await store.load()
+    return { m, store, files: new CampaignFiles(store) }
+  }
+  const state = (m: Memory) => JSON.stringify([...m.data].sort(([a], [b]) => (a < b ? -1 : 1)))
+
+  it('reads every record, one, or a folder of them', async () => {
+    const { files } = await open()
+    expect((await files.list()).map((f) => f.path)).toEqual(['party/campaign/self', 'party/branch/main', 'party/session/s0', 'party/session/s1', 'party/session/s2', 'gm/branch/xmas', 'gm/session/x1', 'gm/note/session.s1'])
+    expect(await files.read('gm/note/session.s1')).toEqual({ 'gm/note/session.s1': { body: 'the diamond is cursed', fear: 2 } })
+    expect(Object.keys(await files.read('party/session'))).toHaveLength(3)
+    await expect(files.read('party/session/nope')).rejects.toThrow(/nothing at party\/session\/nope/)
+  })
+  it('writes back what it read without changing anything', async () => {
+    const { m, files } = await open(), before = state(m)
+    const r = await files.write(JSON.stringify(await files.read()))
+    expect([r.saved, r.deleted, r.unchanged.length]).toEqual([[], [], 8])
+    expect(state(m)).toBe(before)
+  })
+  it('saves a change, shows it on screen, and can undo it', async () => {
+    const { m, store, files } = await open(), before = state(m)
+    const all = await files.read('party/session/s1')
+    const r = await files.write({ 'party/session/s1': { ...all['party/session/s1'], summary: 'New' } })
+    expect(r.saved).toEqual(['party/session/s1'])
+    expect(store.campaign!.sessions.find((s) => s.id === 's1')!.summary).toBe('New')
+    await files.write(r.undo)
+    expect(state(m)).toBe(before)
+  })
+  it('adds a branch and a session together, and undoes both', async () => {
+    const { m, files } = await open(), before = state(m)
+    const r = await files.write({ 'gm/session/n1': { branch: 'noir', parent: 's2', title: 'Noir', status: 'planned', party: [] }, 'gm/branch/noir': { name: 'Noir', kind: 'oneshot', order: 2 } })
+    expect(r.saved).toEqual(['gm/branch/noir', 'gm/session/n1'])
+    await files.write(r.undo)
+    expect(state(m)).toBe(before)
+  })
+  it('refuses to replace a file it has not read, or that has changed since', async () => {
+    const { m, files } = await open()
+    const value = { branch: 'main', parent: 's0', title: 'Mine', status: 'played', party: [] }
+    await expect(files.write({ 'party/session/s1': value })).rejects.toThrow(/read this file before/)
+    await files.read()
+    await m.put('party', 'session', 's1', { ...value, title: 'Edited in another window' })
+    await expect(files.write({ 'party/session/s1': value })).rejects.toThrow(/changed since you read it/)
+    expect(m.data.get('party/session/s1')!.value.title).toBe('Edited in another window')
+  })
+  it('saves edits made on screen before reading', async () => {
+    const { store, files } = await open()
+    store.setSession({ ...store.campaign!.sessions.find((s) => s.id === 's1')!, summary: 'typed just now' })
+    expect((await files.read('party/session/s1'))['party/session/s1'].summary).toBe('typed just now')
+  })
+  it('saves all of it or none of it, and says everything that is wrong', async () => {
+    const { m, files } = await open(), before = state(m), all = await files.read()
+    const s0 = all['party/session/s0'], s2 = all['party/session/s2']
+    const bad = (changes: any) => files.write({ 'party/campaign/self': { name: 'Changed', createdAt: '' }, ...changes }).then(() => 'saved', (e) => e.message)
+    expect(await bad({ 'party/session/s2': { ...s2, party: [{ id: 'violet', sheet: { name: 'Violet', level: 3, traits: {}, marks: {} } }] } })).toMatch(/violet\) needs a whole sheet.*Missing: inventory/)
+    expect(await bad({ 'party/session/s2': { ...s2, party: [{ id: 'violet', sheet: { ...s2.party[0].sheet, level: 11 } }] } })).toMatch(/party\[0\]\.sheet\.level can’t be 11\. The nearest valid value is 10/)
+    expect(await bad({ 'party/session/s2': { ...s2, sumary: 'typo' } })).toMatch(/sumary isn’t a field/)
+    expect(await bad({ 'party/session/s2': { ...s2, parent: 'gone' } })).toMatch(/gone/)
+    expect(await bad({ 'party/session/s0': null })).toMatch(/follows a session that isn't in the file/)
+    expect(await bad({ 'party/note/session.s1': { body: 'x' } })).toMatch(/no such place/)
+    expect(await bad({ 'party/session/../x': {} })).toMatch(/no such place/)
+    expect(await bad({ 'gm/note/session.s1': { body: 'x', fear: 13 }, 'party/session/s0': { ...s0, status: 'done' } })).toMatch(/fear is a whole number[^]*status can’t be "done"/)
+    await expect(files.write('{"a":')).rejects.toThrow(/isn’t valid JSON/)
+    await expect(files.write('[]')).rejects.toThrow(/Give an object/)
+    expect(state(m)).toBe(before)
+  })
+  it('will not show the party a session without its branch, or leave it in both places', async () => {
+    const { m, files } = await open(), all = await files.read()
+    const x1 = all['gm/session/x1'], xmas = all['gm/branch/xmas']
+    await expect(files.write({ 'party/session/x1': x1 })).rejects.toThrow(/also at gm\/session\/x1/)
+    await expect(files.write({ 'party/session/x1': x1, 'gm/session/x1': null })).rejects.toThrow(/its branch has to be there too \(party\/branch\/xmas\)/)
+    await files.write({ 'party/session/x1': x1, 'gm/session/x1': null, 'party/branch/xmas': xmas, 'gm/branch/xmas': null })
+    expect([...m.data.keys()].filter((k) => /x1|xmas/.test(k)).sort()).toEqual(['party/branch/xmas', 'party/session/x1'])
+    expect(m.log.lastIndexOf('put party/session/x1')).toBeLessThan(m.log.lastIndexOf('del gm/session/x1'))
+  })
+  it('will not hide a session that a shared one follows', async () => {
+    const { files } = await open(), s1 = (await files.read())['party/session/s1']
+    await expect(files.write({ 'gm/session/s1': s1, 'party/session/s1': null })).rejects.toThrow(/“s2” is shared, but the session before it isn't/)
+  })
+  it('says what was saved when the server fails part way', async () => {
+    const { m, files } = await open(), all = await files.read()
+    const put = m.put.bind(m)
+    m.put = async (s, c, id, v) => { if (id === 's1') throw new Error('down'); return put(s, c, id, v) }
+    const edit = (p: string) => ({ ...all[p], summary: 'x' })
+    await expect(files.write({ 'party/session/s0': edit('party/session/s0'), 'party/session/s1': edit('party/session/s1') })).rejects.toThrow(/part way\. down\n- Done: party\/session\/s0\n- Not done: party\/session\/s1/)
+  })
+  it('is only for the GM', async () => {
+    const { m, files } = await open(); m.canEdit = false
+    await expect(files.read()).rejects.toThrow(/Only the GM/)
+    await expect(files.write({ 'party/campaign/self': { name: 'x', createdAt: '' } })).rejects.toThrow(/Only the GM/)
+  })
+  it('does not let a slow refresh undo an edit made while it was loading', async () => {
+    const { m, store } = await open()
+    const load = m.load.bind(m); let release = () => {}
+    m.load = async () => { const old = await load(); await new Promise<void>((r) => { release = r }); return old }
+    const refresh = store.load(); await new Promise((r) => setTimeout(r))
+    store.setSession({ ...store.campaign!.sessions.find((s) => s.id === 's1')!, summary: 'kept' }); await store.flush()
+    release(); await refresh
+    expect(store.campaign!.sessions.find((s) => s.id === 's1')!.summary).toBe('kept')
   })
 })

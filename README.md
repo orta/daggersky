@@ -17,6 +17,8 @@ Sharing a session moves it from the second space to the first. The GM's server e
 
 **Invites need no account.** An invite link opens a character wizard. The finished character comes back as another link, which the GM opens to add it. Both links carry their contents after the `#`, which browsers don't send to servers.
 
+**An AI agent can edit a campaign directly.** "Edit campaign" shows the GM every record as a raw JSON file. An agent with a browser, such as the one in the Claude app, can read and change them there. "Copy instructions for an agent" gives you a message to start it off. See [docs/campaign-file.md](docs/campaign-file.md#editing-the-raw-files).
+
 ## Publish it
 
 1. Push this folder to a GitHub repository, on a branch called `main`.
@@ -46,7 +48,7 @@ npm test
 - Spaces went into public beta on 1 December 2026. An account's server has to support them, and the protocol could still change. Export campaigns you care about.
 - Space data is access-controlled, not encrypted. Whoever runs the GM's server could read it.
 - Someone you remove can keep reading from a page they already have open for up to an hour.
-- Only the GM can edit. If the GM has a campaign open in two places, the last save of a session wins.
+- Only the GM can edit. If the GM has a campaign open in two places, each catches up within 30 seconds, and the last save of a session wins. "Edit campaign" is stricter: it won't replace a file that has changed since it was read.
 - The wizard makes level 1 characters. After that, the GM changes the sheet by hand.
 
 ## Licence and credits

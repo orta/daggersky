@@ -31,14 +31,14 @@ function inline(s: string): ComponentChildren[] {
   })
 }
 
-export function Field(p: { label: string; hint?: string; value: string; onInput: (v: string) => void; rows?: number; type?: string; placeholder?: string; max?: number; auto?: string }) {
+export function Field(p: { label: string; hint?: string; value: string; onInput: (v: string) => void; rows?: number; type?: string; placeholder?: string; max?: number; auto?: string; code?: boolean }) {
   const id = useId()
   const common = { id, value: p.value, placeholder: p.placeholder, maxLength: p.max, 'aria-describedby': p.hint ? `${id}-h` : undefined, onInput: (e: any) => p.onInput(e.currentTarget.value) }
   return (
     <div class="field">
       <label for={id}>{p.label}</label>
       {p.hint && <p class="hint" id={`${id}-h`}>{p.hint}</p>}
-      {p.rows ? <textarea rows={p.rows} {...common} /> : <input type={(p.type ?? 'text') as 'text'} autocomplete={p.auto ?? 'off'} {...common} />}
+      {p.rows ? <textarea rows={p.rows} class={p.code ? 'code' : undefined} spellcheck={p.code ? false : undefined} {...common} /> : <input type={(p.type ?? 'text') as 'text'} autocomplete={p.auto ?? 'off'} {...common} />}
     </div>
   )
 }

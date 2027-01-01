@@ -9,14 +9,15 @@ import { CampaignStore } from '../core/store'
 import { campaignPath, go, siteLink } from './App'
 import { CopyButton, Dialog, Field, Problem, Prose, saveFile, Select, Slots, useTask } from './bits'
 import { Chart } from './Chart'
+import { EditCampaign } from './EditCampaign'
 import { CardFields, GearFields, NumberFields, PersonFields, StoryFields, TraitFields } from './fields'
 import { srd } from '../core/srd'
 import { heritage, SheetView, Trackers } from './Sheet'
 import { useStore } from './useStore'
 
-interface Props { did: string; campaignKey: string; account: Account | null; session?: string; character?: string }
+interface Props { did: string; campaignKey: string; account: Account | null; session?: string; character?: string; /** Which files to show, when editing the campaign directly. */ edit?: string }
 
-export function CampaignPage({ did, campaignKey, account, session: sid, character }: Props) {
+export function CampaignPage({ did, campaignKey, account, session: sid, character, edit }: Props) {
   const store = useMemo(() => new CampaignStore(did === 'local' ? new LocalBackend(campaignKey) : new SpaceBackend(account!, did, campaignKey)), [])
   useStore(store)
   const [dialog, setDialog] = useState<'invite' | 'people' | 'file' | 'about' | ''>('')
@@ -25,8 +26,8 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
     store.load().then(() => { if (store.campaign && store.role !== 'gm' && store.backend instanceof SpaceBackend) store.backend.takeSeat().catch(() => {}) })
     const refresh = () => { if (document.visibilityState === 'visible') store.load() }
     const leaving = (e: BeforeUnloadEvent) => { if (store.pending) { store.flush(); e.preventDefault() } }
-    // Players follow along during a game; the GM's own screen is already up to date.
-    const timer = setInterval(() => { if (store.role !== 'gm') refresh() }, 30_000)
+    // Players follow along during a game, and the GM sees what an agent changes in another window.
+    const timer = setInterval(refresh, 30_000)
     document.addEventListener('visibilitychange', refresh)
     addEventListener('beforeunload', leaving)
     return () => { store.flush(); clearInterval(timer); document.removeEventListener('visibilitychange', refresh); removeEventListener('beforeunload', leaving) }
@@ -50,15 +51,17 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
           <button class="primary" onClick={() => setDialog('invite')}>Invite a player</button>
           {store.backend.people && <button onClick={() => setDialog('people')}>Who can see this</button>}
           <button onClick={() => setDialog('file')}>Import or export</button>
+          <button onClick={() => go(`${campaignPath(did, campaignKey).slice(1)}/edit`)}>Edit campaign</button>
           <button onClick={() => setDialog('about')}>Settings</button>
         </div>}
         {!gm && c.profile.pitch && <p>{c.profile.pitch}</p>}
-        <Chart campaign={c} did={did} campaignKey={campaignKey} current={played?.id} gm={store.role !== 'player'} />
+        <Chart campaign={c} did={did} campaignKey={campaignKey} current={edit === undefined ? played?.id : undefined} gm={store.role !== 'player'} />
         {gm && <p class="save" role="status">{store.save === 'saving' ? 'Saving…' : store.save === 'saved' ? 'All changes saved' : ''}</p>}
         {store.save === 'failed' && <div class="problem" role="alert">Not saved. {store.saveError} <button onClick={() => store.retry()}>Try again</button></div>}
       </div>
       <div class="main">
-        {!played ? <p>The GM hasn’t shared any sessions yet.</p>
+        {edit !== undefined ? <EditCampaign store={store} path={edit} back={campaignPath(did, campaignKey)} />
+          : !played ? <p>The GM hasn’t shared any sessions yet.</p>
           : member ? <CharacterPanel key={`${played.id}/${member.id}`} store={store} c={c} session={played} member={member} back={campaignPath(did, campaignKey, played.id)} />
           : <SessionPanel key={played.id} store={store} c={c} session={played} me={account?.did} base={{ did, campaignKey }} />}
       </div>

@@ -66,3 +66,37 @@ Use the names printed in the rules: `"class": "Sorcerer"`, `"cards": ["Unleash C
 ```
 
 Background and connections are visible to the whole party once the session is shared. Put secrets in `characterNotes`.
+
+## Editing the raw files
+
+"Edit campaign" works on the stored records themselves, one file each, instead of a single document. Nothing needs importing: a save changes the campaign straight away.
+
+| Path | Holds |
+| --- | --- |
+| `party/campaign/self` | Name and pitch |
+| `party/branch/<id>`, `gm/branch/<id>` | A branch. In `party` once any of its sessions is shared |
+| `party/session/<id>`, `gm/session/<id>` | A session. `party` is shared, `gm` is hidden |
+| `gm/note/session.<id>`, `gm/note/character.<id>` | GM notes, and the GM's Fear |
+| `gm/invite/<id>` | An invite |
+
+Players can read everything under `party`. A session has the same fields as above, without `id`, `shared`, `notes` and `fear`: the path and the note file hold those.
+
+Changes are an object of paths and contents. Files left out aren't touched, and `null` deletes one. This shares a hidden session:
+
+```jsonc
+{
+  "party/session/session-2": { /* everything from gm/session/session-2 */ },
+  "gm/session/session-2": null
+}
+```
+
+While the page is open, scripts can use the same thing:
+
+```js
+await daggersky.list()                    // [{ path, about }]
+await daggersky.read('party/session')     // files at or under a path, or all of them
+await daggersky.write({ 'gm/note/session.session-1': { body: '...', fear: 3 } })
+// { saved, deleted, unchanged, undo }: write `undo` to put things back
+```
+
+A write is checked before any of it is saved. It's refused if a file has changed since it was read, if the site would drop or alter something in it, or if the campaign would stop making sense. The error lists everything that's wrong.

@@ -43,6 +43,7 @@ export class CampaignStore {
   private queued = new Map<string, () => Promise<void>>()
   private chain: Promise<void> = Promise.resolve()
   private running = 0
+  private edits = 0
 
   constructor(public backend: Backend) {}
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => void this.listeners.delete(fn) }
@@ -51,9 +52,10 @@ export class CampaignStore {
 
   async load() {
     if (this.pending) return // don't overwrite edits that haven't been saved yet
+    const edits = this.edits
     try {
       const { party, gm } = await this.backend.load()
-      if (this.pending) return
+      if (this.pending || this.edits !== edits) return // edited while this was loading, so it's already out of date
       this.campaign = assemble(party, gm)
       this.role = this.backend.canEdit ? 'gm' : gm ? 'cogm' : 'player'
       this.error = undefined
@@ -67,6 +69,7 @@ export class CampaignStore {
 
   /** Runs writes one at a time. Repeated edits to the same thing collapse into the latest. */
   private queue(slot: string, job: () => Promise<void>, delay = 0) {
+    this.edits++
     this.queued.set(slot, job)
     clearTimeout(this.timers.get(slot))
     this.timers.set(slot, setTimeout(() => this.run(slot), delay))

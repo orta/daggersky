@@ -69,7 +69,7 @@ export type Change =
   | { kind: 'note'; label: string; detail: string; value: Note }
 
 /** JSON with sorted keys, so two records compare equal whatever order they were written in. */
-const canon = (v: unknown): string =>
+export const canon = (v: unknown): string =>
   JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
 const same = (a: unknown, b: unknown) => canon(a) === canon(b)
 
