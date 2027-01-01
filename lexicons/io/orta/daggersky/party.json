@@ -1,0 +1,17 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.party",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "any",
+      "title": "A campaign, as its party sees it",
+      "collections": [
+        "io.orta.daggersky.campaign",
+        "io.orta.daggersky.branch",
+        "io.orta.daggersky.session",
+        "io.orta.daggersky.seat"
+      ]
+    }
+  }
+}

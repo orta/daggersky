@@ -1,0 +1,293 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.defs",
+  "defs": {
+    "partyEntry": {
+      "type": "object",
+      "description": "One character's change in a session. Characters not listed carry over from the parent session.",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Stable across the whole campaign."
+        },
+        "sheet": {
+          "type": "ref",
+          "ref": "#sheet"
+        },
+        "left": {
+          "type": "boolean",
+          "description": "The character leaves the party from this session on."
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "required": [
+        "question",
+        "answer"
+      ],
+      "properties": {
+        "question": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 24000
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "evasion": {
+          "type": "integer"
+        },
+        "hp": {
+          "type": "integer"
+        },
+        "stress": {
+          "type": "integer"
+        },
+        "armor": {
+          "type": "integer"
+        },
+        "major": {
+          "type": "integer"
+        },
+        "severe": {
+          "type": "integer"
+        }
+      }
+    },
+    "sheet": {
+      "type": "object",
+      "description": "A Daggerheart character at one moment. Options are named, not referenced by id.",
+      "required": [
+        "name",
+        "level",
+        "traits",
+        "marks"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "pronouns": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "player": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "playerDid": {
+          "type": "string",
+          "format": "did"
+        },
+        "concept": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 24000
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "class": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "subclass": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "ancestry": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "ancestry2": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "community": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "primary": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "secondary": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "armor": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "traits": {
+          "type": "ref",
+          "ref": "#traits"
+        },
+        "inventory": {
+          "type": "array",
+          "description": "What they carry.",
+          "items": {
+            "type": "string",
+            "maxLength": 3000
+          }
+        },
+        "cards": {
+          "type": "array",
+          "description": "Domain card names.",
+          "items": {
+            "type": "string",
+            "maxLength": 3000
+          }
+        },
+        "experiences": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#experience"
+          }
+        },
+        "features": {
+          "type": "array",
+          "description": "Homebrew or extra features.",
+          "items": {
+            "type": "ref",
+            "ref": "#feature"
+          }
+        },
+        "background": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#qa"
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#qa"
+          }
+        },
+        "marks": {
+          "type": "ref",
+          "ref": "#marks"
+        },
+        "adjust": {
+          "type": "ref",
+          "ref": "#stats",
+          "description": "Added to the calculated numbers."
+        },
+        "fixed": {
+          "type": "ref",
+          "ref": "#stats",
+          "description": "Replaces the calculated numbers."
+        }
+      }
+    },
+    "experience": {
+      "type": "object",
+      "required": [
+        "name",
+        "bonus"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 900
+        },
+        "bonus": {
+          "type": "integer"
+        }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "required": [
+        "name",
+        "text"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 12000
+        }
+      }
+    },
+    "traits": {
+      "type": "object",
+      "properties": {
+        "agility": {
+          "type": "integer"
+        },
+        "strength": {
+          "type": "integer"
+        },
+        "finesse": {
+          "type": "integer"
+        },
+        "instinct": {
+          "type": "integer"
+        },
+        "presence": {
+          "type": "integer"
+        },
+        "knowledge": {
+          "type": "integer"
+        }
+      }
+    },
+    "marks": {
+      "type": "object",
+      "properties": {
+        "hp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stress": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "armor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hope": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "handfuls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bags": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "chests": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

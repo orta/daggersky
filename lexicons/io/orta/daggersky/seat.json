@@ -1,0 +1,23 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.seat",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "Left by a player in their own repo, so the campaign shows up in their list of spaces.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": [
+          "joinedAt"
+        ],
+        "properties": {
+          "joinedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+# The campaign file
+
+One JSON document that holds a whole campaign. Export it from "Import or export", change it, and import it again. The site shows what would change and lets you pick which parts to apply.
+
+**It contains GM notes and hidden sessions.** Don't send it to players.
+
+```jsonc
+{
+  "format": "daggersky.campaign/1",
+  "campaign": { "name": "The Drowned Lantern", "pitch": "Shown to players and invitees" },
+  "branches": [
+    { "id": "main", "name": "Main story", "kind": "main" },
+    { "id": "christmas-carol", "name": "A Christmas Carol", "kind": "oneshot" }
+  ],
+  "sessions": [
+    {
+      "id": "session-1",
+      "branch": "main",
+      "parent": "session-0",        // the session before; leave out for the first
+      "title": "The Drowned Lantern",
+      "status": "played",           // or "planned"
+      "playedOn": "2026-12-01",     // optional
+      "shared": true,               // false or missing: hidden from the party
+      "summary": "Markdown. Players read this.",
+      "notes": "Markdown. GM only.",
+      "fear": 3,                    // GM only, 0 to 12
+      "party": [
+        { "id": "violet", "sheet": { /* a complete sheet */ } },
+        { "id": "mags", "left": true }
+      ]
+    }
+  ],
+  "characterNotes": { "violet": "GM only." }
+}
+```
+
+## Rules
+
+- A session's `party` lists only the characters who changed. Everyone else carries over from `parent`.
+- A `sheet` replaces the previous one completely, so always include all of it. Incomplete sheets are refused.
+- To fork, add a branch, then a session on it whose `parent` is on another branch.
+- A shared session can't follow a hidden one.
+- Keep existing ids. New ones use letters, numbers, hyphens and underscores.
+- Leaving something out of the file never deletes it.
+
+## Sheets
+
+Use the names printed in the rules: `"class": "Sorcerer"`, `"cards": ["Unleash Chaos"]`. The site works out Evasion, Hit Points, thresholds and so on.
+
+```jsonc
+{
+  "name": "Violet Voss", "pronouns": "she/her", "player": "Becky", "level": 1,
+  "class": "Sorcerer", "subclass": "Elemental Origin", "ancestry": "Faerie", "community": "Loreborne",
+  "traits": { "agility": 0, "strength": -1, "finesse": 1, "instinct": 2, "presence": 0, "knowledge": 1 },
+  "primary": "Dualstaff", "armor": "Gambeson Armor",
+  "inventory": ["A silver pendant"],
+  "experiences": [{ "name": "Tactician", "bonus": 2 }],
+  "cards": ["Unleash Chaos", "Rune Ward"],
+  "features": [],                   // homebrew: [{ "name": "...", "text": "..." }]
+  "background": [{ "question": "...", "answer": "..." }],
+  "connections": [],
+  "marks": { "hp": 0, "stress": 0, "armor": 0, "hope": 2, "handfuls": 1, "bags": 0, "chests": 0 },
+  "adjust": {},                     // added to the calculated numbers, e.g. { "evasion": 1 }
+  "fixed": {}                       // replaces them, for homebrew: evasion, hp, stress, armor, major, severe
+}
+```
+
+Background and connections are visible to the whole party once the session is shared. Put secrets in `characterNotes`.

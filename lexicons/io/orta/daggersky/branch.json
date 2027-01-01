@@ -1,0 +1,36 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.branch",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A line of sessions: a main story, or a one-off forked from it.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 20,
+            "knownValues": [
+              "main",
+              "oneshot"
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "description": "Position in lists."
+          }
+        }
+      }
+    }
+  }
+}

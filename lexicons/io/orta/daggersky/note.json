@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.note",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "GM notes. Keyed session.<id> or character.<id>.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 300000,
+            "description": "Markdown."
+          },
+          "fear": {
+            "type": "integer",
+            "description": "The GM's Fear.",
+            "minimum": 0,
+            "maximum": 12
+          }
+        }
+      }
+    }
+  }
+}

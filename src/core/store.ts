@@ -1,0 +1,203 @@
+import type { Collection } from '../config'
+import type { Backend, Rec, Scope } from './backend'
+import type { Change } from './bundle'
+import { shareProblem } from './history'
+import { normalizeSheet, type Branch, type Campaign, type Invite, type Note, type Profile, type Session } from './model'
+
+/** Turns stored records back into a campaign, ignoring anything malformed. */
+export function assemble(party: Rec[], gm: Rec[] = []): Campaign {
+  const pick = (recs: Rec[], c: Collection) => recs.filter((r) => r.collection === c && r.value && typeof r.value === 'object')
+  // If a move between the two spaces was interrupted there can be two copies. The shared one wins.
+  const merged = <T>(c: Collection, make: (r: Rec, shared: boolean) => T) => {
+    const out = new Map<string, T>()
+    for (const r of pick(gm, c)) out.set(r.id, make(r, false))
+    for (const r of pick(party, c)) out.set(r.id, make(r, true))
+    return [...out.values()]
+  }
+  const p = pick(party, 'campaign')[0]?.value
+  return {
+    profile: { name: String(p?.name ?? 'Untitled campaign'), pitch: String(p?.pitch ?? ''), createdAt: String(p?.createdAt ?? '') },
+    branches: merged<Branch & { order: number }>('branch', (r) => ({ id: r.id, name: String(r.value.name), kind: r.value.kind === 'oneshot' ? 'oneshot' : 'main', order: Number(r.value.order) || 0 }))
+      .sort((a, b) => a.order - b.order).map(({ order: _, ...b }) => b),
+    sessions: merged<Session>('session', (r, shared) => ({
+      id: r.id, branch: String(r.value.branch), parent: r.value.parent || undefined, title: String(r.value.title ?? 'Untitled'),
+      status: r.value.status === 'played' ? 'played' : 'planned', playedOn: r.value.playedOn || undefined, summary: String(r.value.summary ?? ''),
+      party: (Array.isArray(r.value.party) ? r.value.party : []).map((e: any) => (e.left ? { id: String(e.id), left: true } : { id: String(e.id), sheet: normalizeSheet(e.sheet) })),
+      shared,
+    })),
+    notes: pick(gm, 'note').map((r) => ({ id: r.id, body: String(r.value.body ?? ''), fear: Number.isInteger(r.value.fear) ? r.value.fear : undefined })),
+    invites: pick(gm, 'invite').map((r) => ({ id: r.id, label: String(r.value.label ?? ''), createdAt: String(r.value.createdAt ?? ''), usedAt: r.value.usedAt, usedFor: r.value.usedFor })),
+  }
+}
+
+export type SaveState = 'saved' | 'saving' | 'failed'
+
+/** Holds one campaign, updates the screen straight away, and writes behind it. */
+export class CampaignStore {
+  campaign?: Campaign
+  role: 'gm' | 'cogm' | 'player' = 'player'
+  error?: string
+  save: SaveState = 'saved'
+  private listeners = new Set<() => void>()
+  private timers = new Map<string, ReturnType<typeof setTimeout>>()
+  private queued = new Map<string, () => Promise<void>>()
+  private chain: Promise<void> = Promise.resolve()
+  private running = 0
+
+  constructor(public backend: Backend) {}
+  subscribe = (fn: () => void) => { this.listeners.add(fn); return () => void this.listeners.delete(fn) }
+  private emit = () => this.listeners.forEach((fn) => fn())
+  get pending() { return this.queued.size > 0 || this.running > 0 || this.failed.size > 0 }
+
+  async load() {
+    if (this.pending) return // don't overwrite edits that haven't been saved yet
+    try {
+      const { party, gm } = await this.backend.load()
+      if (this.pending) return
+      this.campaign = assemble(party, gm)
+      this.role = this.backend.canEdit ? 'gm' : gm ? 'cogm' : 'player'
+      this.error = undefined
+    } catch (e) {
+      if (!this.campaign) this.error = describeError(e)
+    }
+    this.emit()
+  }
+
+  private update(fn: (c: Campaign) => Campaign) { this.campaign = fn(this.campaign!); this.emit() }
+
+  /** Runs writes one at a time. Repeated edits to the same thing collapse into the latest. */
+  private queue(slot: string, job: () => Promise<void>, delay = 0) {
+    this.queued.set(slot, job)
+    clearTimeout(this.timers.get(slot))
+    this.timers.set(slot, setTimeout(() => this.run(slot), delay))
+    this.save = 'saving'
+    this.emit()
+  }
+  private run(slot: string) {
+    clearTimeout(this.timers.get(slot))
+    const job = this.queued.get(slot)
+    if (!job) return
+    this.queued.delete(slot)
+    this.running++
+    this.chain = this.chain.then(async () => {
+      try { await job(); if (this.running === 1 && !this.queued.size && !this.failed.size) this.save = 'saved' }
+      catch (e) { console.error(e); this.failed.set(slot, job); this.save = 'failed'; this.saveError = describeError(e) }
+      finally { this.running--; this.emit() }
+    })
+  }
+  private failed = new Map<string, () => Promise<void>>()
+  saveError = ''
+  retry() { const jobs = [...this.failed]; this.failed.clear(); jobs.forEach(([slot, job]) => { if (!this.queued.has(slot)) this.queue(slot, job) }) }
+  async flush() { for (const slot of [...this.queued.keys()]) this.run(slot); await this.chain }
+
+  private put = (scope: Scope, c: Collection, id: string, v: object) => this.backend.put(scope, c, id, v)
+
+  setProfile(p: Profile) { this.update((c) => ({ ...c, profile: p })); this.queue('profile', () => this.put('party', 'campaign', 'self', this.campaign!.profile), 600) }
+
+  /** A branch is visible to the party once any of its sessions is. */
+  private async writeBranch(id: string) {
+    const b = this.campaign!.branches.find((x) => x.id === id)
+    if (!b) return
+    const shared = this.campaign!.sessions.some((s) => s.branch === id && s.shared)
+    const value = { name: b.name, kind: b.kind, order: this.campaign!.branches.indexOf(b) }
+    await this.put(shared ? 'party' : 'gm', 'branch', id, value)
+    await this.backend.remove(shared ? 'gm' : 'party', 'branch', id)
+  }
+  private async writeSession(id: string) {
+    const s = this.campaign!.sessions.find((x) => x.id === id)
+    if (!s) return
+    const { id: _, shared, ...value } = s
+    await this.put(shared ? 'party' : 'gm', 'session', id, value)
+  }
+
+  setBranch(b: Branch) {
+    this.update((c) => ({ ...c, branches: c.branches.some((x) => x.id === b.id) ? c.branches.map((x) => (x.id === b.id ? b : x)) : [...c.branches, b] }))
+    this.queue(`branch/${b.id}`, () => this.writeBranch(b.id), 600)
+  }
+  setSession(s: Session, delay = 700) {
+    const old = this.campaign!.sessions.find((x) => x.id === s.id)
+    this.update((c) => ({ ...c, sessions: old ? c.sessions.map((x) => (x.id === s.id ? s : x)) : [...c.sessions, s] }))
+    this.queue(`session/${s.id}`, () => this.writeSession(s.id), delay)
+  }
+  share(id: string, shared: boolean) {
+    const s = this.campaign!.sessions.find((x) => x.id === id)!
+    const problem = shareProblem(this.campaign!.sessions, s, shared)
+    if (problem) throw new Error(problem)
+    this.move(s, shared)
+  }
+  private move(s: Session, shared: boolean) {
+    this.update((c) => ({ ...c, sessions: c.sessions.map((x) => (x.id === s.id ? { ...s, shared } : x)) }))
+    this.queue(`session/${s.id}`, () => this.writeSession(s.id))
+    // Runs after the write, so an interruption leaves a spare copy and never a missing one.
+    this.queue(`move/${s.id}`, async () => {
+      const now = this.campaign!.sessions.find((x) => x.id === s.id)
+      if (!now) return
+      await this.writeBranch(s.branch)
+      await this.backend.remove(now.shared ? 'gm' : 'party', 'session', s.id)
+    })
+  }
+  removeSession(id: string) {
+    const s = this.campaign!.sessions.find((x) => x.id === id)!
+    const lastOnBranch = !this.campaign!.sessions.some((x) => x.branch === s.branch && x.id !== id)
+    this.update((c) => ({
+      ...c, sessions: c.sessions.filter((x) => x.id !== id), notes: c.notes.filter((n) => n.id !== `session.${id}`),
+      branches: lastOnBranch ? c.branches.filter((b) => b.id !== s.branch) : c.branches,
+    }))
+    this.queue(`session/${id}`, async () => {
+      for (const scope of ['party', 'gm'] as const) {
+        await this.backend.remove(scope, 'session', id)
+        if (lastOnBranch) await this.backend.remove(scope, 'branch', s.branch)
+      }
+      await this.backend.remove('gm', 'note', `session.${id}`)
+    })
+  }
+  setNote(n: Note) {
+    this.update((c) => ({ ...c, notes: [...c.notes.filter((x) => x.id !== n.id), n] }))
+    this.queue(`note/${n.id}`, async () => {
+      const now = this.campaign!.notes.find((x) => x.id === n.id)
+      if (now) await this.put('gm', 'note', n.id, { body: now.body, fear: now.fear })
+    }, 700)
+  }
+  setInvite(i: Invite) {
+    this.update((c) => ({ ...c, invites: [...c.invites.filter((x) => x.id !== i.id), i] }))
+    const { id, ...value } = i
+    this.queue(`invite/${id}`, () => this.put('gm', 'invite', id, value))
+  }
+  removeInvite(id: string) {
+    this.update((c) => ({ ...c, invites: c.invites.filter((x) => x.id !== id) }))
+    this.queue(`invite/${id}`, () => this.backend.remove('gm', 'invite', id))
+  }
+  apply(changes: Change[], profile?: Profile) {
+    for (const c of changes) if (c.kind === 'branch') this.setBranch(c.value)
+    for (const c of changes) {
+      if (c.kind === 'profile' && profile) this.setProfile({ ...this.campaign!.profile, name: profile.name, pitch: profile.pitch })
+      if (c.kind === 'note') this.setNote(c.value)
+      if (c.kind === 'session') { this.ensure(c.value); this.move(c.value, c.value.shared) }
+    }
+  }
+  private ensure(s: Session) { if (!this.campaign!.sessions.some((x) => x.id === s.id)) this.setSession(s, 0) }
+}
+
+/** Write a whole campaign into an empty backend. */
+export async function createCampaign(backend: Backend, c: Campaign) {
+  await backend.put('party', 'campaign', 'self', c.profile)
+  const store = new CampaignStore(backend)
+  store.campaign = { ...c, branches: [], sessions: [], notes: [], invites: [] }
+  store.apply([
+    ...c.branches.map((value) => ({ kind: 'branch' as const, label: '', detail: '', value })),
+    ...c.sessions.map((value) => ({ kind: 'session' as const, label: '', detail: '', value })),
+    ...c.notes.map((value) => ({ kind: 'note' as const, label: '', detail: '', value })),
+  ])
+  await store.flush()
+  if (store.save === 'failed') throw new Error(store.saveError)
+}
+
+export function describeError(e: unknown): string {
+  const code = (e as any)?.error ?? '', msg = (e as Error)?.message ?? String(e)
+  if (code === 'SpaceNotFound') return 'This campaign doesn’t exist, or the GM hasn’t added your account to it yet.'
+  if (code === 'SpaceDeleted') return 'The GM has deleted this campaign.'
+  if (code === 'MethodNotImplemented' || /not implemented|XRPCNotSupported/i.test(code + msg)) return 'Your account’s server doesn’t support atproto spaces yet. Ask whoever runs it to update, or keep the campaign on this device for now.'
+  if (code === 'RateLimitExceeded') return 'Your account’s server is asking us to slow down. Wait a few minutes and try again.'
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Couldn’t reach the server. Check your connection and try again.'
+  return msg
+}

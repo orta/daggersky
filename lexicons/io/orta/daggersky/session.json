@@ -1,0 +1,61 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.session",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "One session. Points at the session before it, which may be on another branch, and holds only what changed.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "branch",
+          "title",
+          "status",
+          "party"
+        ],
+        "properties": {
+          "branch": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Record key of its branch."
+          },
+          "parent": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Record key of the session before it."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 20,
+            "knownValues": [
+              "planned",
+              "played"
+            ]
+          },
+          "playedOn": {
+            "type": "string",
+            "maxLength": 10,
+            "description": "YYYY-MM-DD"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300000,
+            "description": "What the party sees. Markdown."
+          },
+          "party": {
+            "type": "array",
+            "items": {
+              "type": "ref",
+              "ref": "io.orta.daggersky.defs#partyEntry"
+            }
+          }
+        }
+      }
+    }
+  }
+}

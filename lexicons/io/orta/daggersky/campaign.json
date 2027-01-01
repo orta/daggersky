@@ -1,0 +1,32 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.campaign",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "What the campaign is called and about.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": [
+          "name",
+          "createdAt"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "pitch": {
+            "type": "string",
+            "maxLength": 12000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

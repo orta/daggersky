@@ -1,0 +1,28 @@
+{
+  "name": "daggersky",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5173",
+    "test": "vitest run",
+    "srd": "node scripts/build-srd.mjs"
+  },
+  "dependencies": {
+    "@atproto-labs/did-resolver": "^0.5.0",
+    "@atproto/lex": "^0.8.5",
+    "@atproto/lex-space": "^0.2.0",
+    "@atproto/oauth-client-browser": "^0.6.2",
+    "@fontsource-variable/grenze-gotisch": "^6.0.3",
+    "@fontsource/alegreya-sans": "^6.0.3",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
