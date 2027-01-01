@@ -1,0 +1,164 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.play",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A session being run, or how it went. Keyed by the session’s record key. GM only.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "at",
+          "startedAt",
+          "scene"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "modes": {
+            "type": "unknown"
+          },
+          "spent": {
+            "type": "unknown"
+          },
+          "done": {
+            "type": "unknown"
+          },
+          "trackers": {
+            "type": "unknown"
+          },
+          "spotlight": {
+            "type": "unknown"
+          },
+          "foes": {
+            "type": "unknown"
+          },
+          "clues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "extra": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "scene",
+                "foe"
+              ],
+              "properties": {
+                "scene": {
+                  "type": "string"
+                },
+                "foe": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "difficulty": {
+                      "type": "integer"
+                    },
+                    "major": {
+                      "type": "integer"
+                    },
+                    "severe": {
+                      "type": "integer"
+                    },
+                    "hp": {
+                      "type": "integer"
+                    },
+                    "stress": {
+                      "type": "integer"
+                    },
+                    "attack": {
+                      "type": "integer"
+                    },
+                    "weapon": {
+                      "type": "string"
+                    },
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "text"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "jots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "scene": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "ending": {
+            "type": "string"
+          },
+          "away": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

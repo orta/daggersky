@@ -1,19 +1,24 @@
 import type { ComponentChildren, JSX } from 'preact'
-import { useEffect, useId, useRef, useState } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 /** Enough markdown for summaries and rules text. Builds elements, never HTML, so pasted text can't run anything. */
 export function Prose({ text }: { text: string }) {
   const blocks: JSX.Element[] = []
   let list: { ordered: boolean; items: string[] } | undefined
-  let para: string[] = []
+  let para: string[] = [], rows: string[][] = []
   const flush = () => {
+    if (rows.length) { const [head, ...rest] = rows; blocks.push(<div class="table"><table><thead><tr>{head.map((x) => <th>{inline(x)}</th>)}</tr></thead><tbody>{rest.map((r) => <tr>{r.map((x) => <td>{inline(x)}</td>)}</tr>)}</tbody></table></div>) }
+    rows = []
     if (para.length) blocks.push(<p>{inline(para.join('\n'))}</p>)
     if (list) { const items = list.items.map((i) => <li>{inline(i)}</li>); blocks.push(list.ordered ? <ol>{items}</ol> : <ul>{items}</ul>) }
     para = []; list = undefined
   }
   for (const line of text.split('\n')) {
     const h = line.match(/^(#{1,4})\s+(.*)/), li = line.match(/^\s*(?:([-*])|(\d+)[.)])\s+(.*)/)
-    if (h) { flush(); blocks.push(<h4>{inline(h[2])}</h4>) }
+    const cells = /^\s*\|.*\|\s*$/.test(line) ? line.trim().slice(1, -1).split('|').map((x) => x.trim()) : undefined
+    if (!cells && rows.length) flush()
+    if (cells) { if (!rows.length) flush(); if (!cells.every((x) => /^:?-+:?$/.test(x))) rows.push(cells) }
+    else if (h) { flush(); blocks.push(<h4>{inline(h[2])}</h4>) }
     else if (li) { const ordered = !!li[2]; if (!list || list.ordered !== ordered) { flush(); list = { ordered, items: [] } } list!.items.push(li[3]) }
     else if (!line.trim()) flush()
     else { if (list) flush(); para.push(line) }
@@ -78,7 +83,7 @@ export function Slots(p: { label: string; value: number; max: number; kind?: 'ho
 
 export function Dialog(p: { title: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
+  useLayoutEffect(() => { ref.current?.showModal() }, []) // before anything else is typed
   return (
     <dialog ref={ref} class={p.wide ? 'wide' : ''} aria-label={p.title} onClose={p.onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <div class="dialog-body">

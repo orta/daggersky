@@ -8,7 +8,7 @@ export const NS = 'io.orta.daggersky'
 export const PARTY_SPACE = `${NS}.party`
 export const GM_SPACE = `${NS}.gmscreen`
 
-export const COLLECTIONS = ['campaign', 'branch', 'session', 'note', 'invite', 'photo', 'seat'] as const
+export const COLLECTIONS = ['campaign', 'branch', 'session', 'note', 'invite', 'photo', 'scene', 'prep', 'play', 'seat'] as const
 export type Collection = (typeof COLLECTIONS)[number]
 export const nsid = (c: Collection) => `${NS}.${c}` as `${string}.${string}.${string}`
 
@@ -20,7 +20,7 @@ export const SCOPE = [
   'atproto',
   // Your own campaigns: read, write, and choose who's in the group.
   `space:${PARTY_SPACE}?${cols('campaign', 'branch', 'session', 'photo')}&${own}`,
-  `space:${GM_SPACE}?${cols('campaign', 'branch', 'session', 'note', 'invite', 'photo')}&${own}`,
+  `space:${GM_SPACE}?${cols('campaign', 'branch', 'session', 'note', 'invite', 'photo', 'scene', 'prep', 'play')}&${own}`,
   // Campaigns you've been invited to: read them, and remember that you're in them.
   `space:${PARTY_SPACE}?authority=*&${cols('seat')}&action=read&action=create&action=update&action=delete`,
   // If someone makes you a co-GM: read their notes, never change them.

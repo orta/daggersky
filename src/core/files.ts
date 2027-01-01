@@ -5,6 +5,7 @@ import type { Backend, Rec, Scope } from './backend'
 import { canon } from './bundle'
 import { findProblems } from './history'
 import type { Campaign } from './model'
+import { sceneProblems } from './scenes'
 import { assemble, describeError, type CampaignStore } from './store'
 
 /** Path to contents: `{ "party/session/session-1": { … } }`. In a write, null deletes. */
@@ -12,10 +13,10 @@ export type Files = Record<string, any>
 export interface Written { saved: string[]; deleted: string[]; unchanged: string[]; undo: Files }
 
 // In the order they're written, so nothing points at a record that isn't there yet.
-const KINDS: Record<Scope, Collection[]> = { party: ['campaign', 'branch', 'session'], gm: ['branch', 'session', 'note', 'invite'] }
-const ORDER: Collection[] = ['campaign', 'branch', 'session', 'note', 'invite']
+const KINDS: Record<Scope, Collection[]> = { party: ['campaign', 'branch', 'session'], gm: ['branch', 'session', 'note', 'prep', 'scene', 'play', 'invite'] }
+const ORDER: Collection[] = ['campaign', 'branch', 'session', 'note', 'prep', 'scene', 'play', 'invite']
 const REQUIRED: Partial<Record<Collection, string[]>> = {
-  campaign: ['name', 'createdAt'], branch: ['name', 'kind'], session: ['branch', 'title', 'status', 'party'], note: ['body'], invite: ['createdAt'],
+  campaign: ['name', 'createdAt'], branch: ['name', 'kind'], session: ['branch', 'title', 'status', 'party'], note: ['body'], scene: ['session', 'title'], invite: ['createdAt'],
 }
 /** A sheet replaces the one before it, so leaving any of these out would wipe them. */
 const WHOLE_SHEET = ['name', 'level', 'traits', 'inventory', 'experiences', 'cards', 'features', 'background', 'connections', 'marks', 'adjust', 'fixed']
@@ -45,7 +46,7 @@ function readBack({ scope, collection, id }: Place, value: any): any {
   if (collection === 'campaign') return c.profile
   if (collection === 'branch') return { ...c.branches[0], order: Number.isInteger(value.order) ? value.order : undefined }
   if (collection === 'session') return c.sessions[0]
-  return collection === 'note' ? c.notes[0] : c.invites[0]
+  return { note: c.notes, scene: c.scenes, prep: c.preps, play: c.plays, invite: c.invites }[collection as 'note']?.[0]
 }
 
 /** Everything in a file that would be lost or altered when it's read. */
@@ -92,7 +93,10 @@ function campaignProblems(files: Files): string[] {
     if (s.parent && !party.sessions.some((x) => x.id === s.parent)) out.push(`“${s.title}” is in party, so the session before it has to be there too (party/session/${s.parent}).`)
   }
   for (const n of all.notes) if (n.id.startsWith('session.') && !all.sessions.some((s) => s.id === n.id.slice(8))) out.push(`gm/note/${n.id} is for a session that doesn’t exist.`)
-  return [...new Set(out)]
+  const known = (id: string) => all.sessions.some((s) => s.id === id)
+  for (const s of all.scenes) if (!known(s.session)) out.push(`gm/scene/${s.id} is for a session that doesn’t exist (“${s.session}”).`)
+  for (const [kind, recs] of [['prep', all.preps], ['play', all.plays]] as const) for (const r of recs) if (!known(r.id)) out.push(`gm/${kind}/${r.id} is for a session that doesn’t exist. Its id should be the session’s.`)
+  return [...new Set([...out, ...sceneProblems(all.scenes, all.preps)])]
 }
 
 export class CampaignFiles {
@@ -123,6 +127,7 @@ export class CampaignFiles {
     return Object.entries(files).map(([path, v]) => {
       const [, kind, id] = path.split('/')
       const about = kind === 'campaign' ? 'Name and pitch' : kind === 'branch' ? `Branch: ${v.name}` : kind === 'invite' ? `Invite: ${v.label || 'unnamed'}`
+        : kind === 'scene' ? `Scene ${(v.order ?? 0) + 1} of ${title(v.session)}: ${v.title}` : kind === 'prep' ? `What the scenes of ${title(id)} share` : kind === 'play' ? `How ${title(id)} went at the table`
         : kind === 'session' ? `Session: ${v.title}` : id.startsWith('session.') ? `GM notes on ${title(id.slice(8))}` : `GM notes on the character ${id.slice(10)}`
       return { path, about }
     })

@@ -44,9 +44,12 @@ export function App() {
   else if (page === 'add' && a) body = <AddCharacter key={a} link={a} account={account ?? null} />
   else if (page === 'c' && a && b) {
     body = a === 'local' || account
-      ? <CampaignPage key={`${a}/${b}/${account?.did}`} did={a} campaignKey={b} account={account ?? null} session={rest[0] === 's' ? rest[1] : undefined} character={rest[2] === 'p' ? rest[3] : undefined} edit={rest[0] === 'edit' ? rest.slice(1).join('/') : undefined} />
+      ? <CampaignPage key={`${a}/${b}/${account?.did}`} did={a} campaignKey={b} account={account ?? null} session={rest[0] === 's' ? rest[1] : undefined} character={rest[2] === 'p' ? rest[3] : undefined} play={rest[0] === 's' && rest[2] === 'play'} edit={rest[0] === 'edit' ? rest.slice(1).join('/') : undefined} />
       : <main class="narrow"><h1>Sign in to open this campaign</h1><p>Use the account your GM added to the party.</p><SignIn /></main>
   } else body = <Home account={account ?? null} />
+
+  // Running a session takes the whole screen.
+  if (page === 'c' && rest[0] === 's' && rest[2] === 'play' && (a === 'local' || account)) return <>{body}</>
 
   return (
     <>

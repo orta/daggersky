@@ -3,6 +3,7 @@ import type { Backend, Rec, Scope } from './backend'
 import type { Change } from './bundle'
 import { shareProblem } from './history'
 import { cleanPhoto } from './photo'
+import { normalizePlay, normalizePrep, normalizeScene, type Play, type Prep, type Scene } from './scenes'
 import { normalizeSheet, type Branch, type Campaign, type Invite, type Note, type Photo, type Profile, type Session } from './model'
 
 /** Turns stored records back into a campaign, ignoring anything malformed. */
@@ -29,6 +30,9 @@ export function assemble(party: Rec[], gm: Rec[] = []): Campaign {
     notes: pick(gm, 'note').map((r) => ({ id: r.id, body: String(r.value.body ?? ''), fear: Number.isInteger(r.value.fear) ? r.value.fear : undefined })),
     invites: pick(gm, 'invite').map((r) => ({ id: r.id, label: String(r.value.label ?? ''), createdAt: String(r.value.createdAt ?? ''), usedAt: r.value.usedAt, usedFor: r.value.usedFor })),
     photos: merged<Photo>('photo', (r, shared) => ({ id: r.id, image: cleanPhoto(r.value.image) ?? '', shared })).filter((p) => p.image),
+    scenes: pick(gm, 'scene').map((r) => normalizeScene(r.id, r.value)),
+    preps: pick(gm, 'prep').map((r) => normalizePrep(r.id, r.value)),
+    plays: pick(gm, 'play').map((r) => normalizePlay(r.id, r.value)),
   }
 }
 
@@ -160,9 +164,11 @@ export class CampaignStore {
   }
   removeSession(id: string) {
     const s = this.campaign!.sessions.find((x) => x.id === id)!
+    const scenes = this.campaign!.scenes.filter((x) => x.session === id)
     const lastOnBranch = !this.campaign!.sessions.some((x) => x.branch === s.branch && x.id !== id)
     this.update((c) => ({
       ...c, sessions: c.sessions.filter((x) => x.id !== id), notes: c.notes.filter((n) => n.id !== `session.${id}`),
+      scenes: c.scenes.filter((x) => x.session !== id), preps: c.preps.filter((x) => x.id !== id), plays: c.plays.filter((x) => x.id !== id),
       branches: lastOnBranch ? c.branches.filter((b) => b.id !== s.branch) : c.branches,
     }))
     this.queue(`session/${id}`, async () => {
@@ -171,6 +177,8 @@ export class CampaignStore {
         if (lastOnBranch) await this.backend.remove(scope, 'branch', s.branch)
       }
       await this.backend.remove('gm', 'note', `session.${id}`)
+      for (const x of scenes) await this.backend.remove('gm', 'scene', x.id)
+      for (const kind of ['prep', 'play'] as const) await this.backend.remove('gm', kind, id)
       await this.placePhotos()
     })
   }
@@ -180,6 +188,23 @@ export class CampaignStore {
       const now = this.campaign!.notes.find((x) => x.id === n.id)
       if (now) await this.put('gm', 'note', n.id, { body: now.body, fear: now.fear })
     }, 700)
+  }
+  setScene(s: Scene, delay = 700) {
+    this.update((c) => ({ ...c, scenes: [...c.scenes.filter((x) => x.id !== s.id), s] }))
+    this.queue(`scene/${s.id}`, async () => { const now = this.campaign!.scenes.find((x) => x.id === s.id); if (now) { const { id, ...value } = now; await this.put('gm', 'scene', id, value) } }, delay)
+  }
+  removeScene(id: string) {
+    this.update((c) => ({ ...c, scenes: c.scenes.filter((x) => x.id !== id) }))
+    this.queue(`scene/${id}`, () => this.backend.remove('gm', 'scene', id))
+  }
+  setPrep(p: Prep) {
+    this.update((c) => ({ ...c, preps: [...c.preps.filter((x) => x.id !== p.id), p] }))
+    this.queue(`prep/${p.id}`, async () => { const now = this.campaign!.preps.find((x) => x.id === p.id); if (now) { const { id, ...value } = now; await this.put('gm', 'prep', id, value) } }, 700)
+  }
+  /** Changes with every tap during a game, so it waits a little and saves them together. */
+  setPlay(p: Play, delay = 2500) {
+    this.update((c) => ({ ...c, plays: [...c.plays.filter((x) => x.id !== p.id), p] }))
+    this.queue(`play/${p.id}`, async () => { const now = this.campaign!.plays.find((x) => x.id === p.id); if (now) { const { id, ...value } = now; await this.put('gm', 'play', id, value) } }, delay)
   }
   setInvite(i: Invite) {
     this.update((c) => ({ ...c, invites: [...c.invites.filter((x) => x.id !== i.id), i] }))
@@ -195,6 +220,9 @@ export class CampaignStore {
     for (const c of changes) {
       if (c.kind === 'profile' && profile) this.setProfile({ ...this.campaign!.profile, name: profile.name, pitch: profile.pitch })
       if (c.kind === 'note') this.setNote(c.value)
+      if (c.kind === 'scene') this.setScene(c.value)
+      if (c.kind === 'prep') this.setPrep(c.value)
+      if (c.kind === 'play') this.setPlay(c.value)
       if (c.kind === 'photo') this.setPhoto(c.value.id, c.value.image)
       if (c.kind === 'session') { this.ensure(c.value); this.move(c.value, c.value.shared) }
     }
@@ -206,11 +234,14 @@ export class CampaignStore {
 export async function createCampaign(backend: Backend, c: Campaign) {
   await backend.put('party', 'campaign', 'self', c.profile)
   const store = new CampaignStore(backend)
-  store.campaign = { ...c, branches: [], sessions: [], notes: [], invites: [], photos: [] }
+  store.campaign = { ...c, branches: [], sessions: [], notes: [], invites: [], photos: [], scenes: [], preps: [], plays: [] }
   store.apply([
     ...c.branches.map((value) => ({ kind: 'branch' as const, label: '', detail: '', value })),
     ...c.sessions.map((value) => ({ kind: 'session' as const, label: '', detail: '', value })),
     ...c.notes.map((value) => ({ kind: 'note' as const, label: '', detail: '', value })),
+    ...c.scenes.map((value) => ({ kind: 'scene' as const, label: '', detail: '', value })),
+    ...c.preps.map((value) => ({ kind: 'prep' as const, label: '', detail: '', value })),
+    ...c.plays.map((value) => ({ kind: 'play' as const, label: '', detail: '', value })),
     ...c.photos.map((value) => ({ kind: 'photo' as const, label: '', detail: '', value })),
   ])
   await store.flush()

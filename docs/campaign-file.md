@@ -24,6 +24,8 @@ One JSON document that holds a whole campaign. Export it from "Import or export"
       "summary": "Markdown. Players read this.",
       "notes": "Markdown. GM only.",
       "fear": 3,                    // GM only, 0 to 12
+      "scenes": [], "prep": {},       // GM only: the plan. See “Scenes”
+      "play": {},                     // GM only: how it went at the table. Written by the site
       "party": [
         { "id": "violet", "sheet": { /* a complete sheet */ } },
         { "id": "mags", "left": true }
@@ -68,6 +70,41 @@ Use the names printed in the rules: `"class": "Sorcerer"`, `"cards": ["Unleash C
 
 Background and connections are visible to the whole party once the session is shared. Put secrets in `characterNotes`.
 
+## Scenes
+
+A session's plan is a list of `scenes`, in order, and a `prep` that holds what they share. "Play this session" runs from them, and players never see any of it. Without scenes, it makes one from each heading in the GM notes, reading "(25 min)" in a heading as its time.
+
+Each scene has a `mode`: `story`, `battle` or `rest`. It's how the scene starts, and the GM can switch at the table.
+
+```jsonc
+{
+  "format": "daggersky.scenes/1",       // for a file of scenes on its own, brought in from the session's page
+  "prep": {
+    "secret": "Markdown.",
+    "trackers": [{ "id": "trust", "name": "Trust", "max": 6, "note": "What happens as it rises" }],
+    "clues": [{ "id": "bell", "text": "The bell was stolen", "find": "Instinct 12, or ask Bess" }],
+    "cast": [{ "id": "bess", "name": "Bess", "who": "The landlady", "wants": "To keep the pub", "play": "Brisk and kind", "lines": ["Not in my pub."] }],
+    "foes": [{ "id": "thief", "name": "Thief", "type": "Skulk", "difficulty": 12, "major": 5, "severe": 9, "hp": 4, "stress": 3, "attack": 1, "weapon": "Knife, Melee, 1d6+2 physical", "features": [{ "name": "Slip away", "text": "…" }] }],
+    "endings": [{ "when": "They let the thief go", "text": "…" }],
+    "fixes": [{ "problem": "They miss every clue", "fix": "…" }]
+  },
+  "scenes": [{
+    "id": "tavern", "title": "The tavern", "part": "Act 1", "mode": "story", "minutes": 15, "optional": false,
+    "must": "The one thing that has to happen.", "read": "Read aloud.",
+    "beats": ["…"], "steer": ["…"],
+    "rolls": [{ "what": "Spot the thief", "trait": "Instinct", "difficulty": 12, "then": "Clue: the bell", "fail": "He sees them first" }],
+    "trouble": [{ "if": "They start a fight", "then": "Bess steps in" }],
+    "moveOn": { "when": "someone asks about the bell", "say": "Outside, it starts to rain." },
+    "cast": ["bess"], "clues": ["bell"],
+    "hooks": [{ "who": "violet", "text": "…" }],   // a character's id or name
+    "foes": [{ "foe": "thief", "count": 2 }], "win": "…", "lose": "…",
+    "cut": "What to drop if time is short.", "endings": false, "notes": "Markdown."
+  }]
+}
+```
+
+Only a scene's `title` is needed. Foes whose `type` starts with "Minion" are tracked as a group, and don't need thresholds.
+
 ## Editing the raw files
 
 "Edit campaign" works on the stored records themselves, one file each, instead of a single document. Nothing needs importing: a save changes the campaign straight away.
@@ -78,6 +115,9 @@ Background and connections are visible to the whole party once the session is sh
 | `party/branch/<id>`, `gm/branch/<id>` | A branch. In `party` once any of its sessions is shared |
 | `party/session/<id>`, `gm/session/<id>` | A session. `party` is shared, `gm` is hidden |
 | `gm/note/session.<id>`, `gm/note/character.<id>` | GM notes, and the GM's Fear |
+| `gm/scene/<id>` | A scene, as above, with the `session` it's in and its `order`, counted from 0 |
+| `gm/prep/<session id>` | What that session's scenes share |
+| `gm/play/<session id>` | The record of playing it, written by the site |
 | `gm/invite/<id>` | An invite |
 
 Photos of the characters aren't listed here, since they're long and not much use as text. Players can read everything under `party`. A session has the same fields as above, without `id`, `shared`, `notes` and `fear`: the path and the note file hold those.

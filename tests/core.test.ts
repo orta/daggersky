@@ -14,6 +14,7 @@ import { expressPicks, give, takeBack } from '../src/core/express'
 import { BOTH, STORY } from '../src/data/card-uses'
 import { GEAR } from '../src/data/gear-constellations'
 import { cleanPhoto, cropSquare } from '../src/core/photo'
+import { behind, callName, inOrder, normalizePlay, normalizePrep, normalizeScene, readScenes, SCENES_FORMAT, sceneProblems, scenesFile, scenesFromNotes, sceneSeconds, settle, startPlay, totalSeconds, whoIs } from '../src/core/scenes'
 import { EVENTS, QUOTES } from '../src/data/experiences'
 import { EPITHETS, FIRST, suggestNames, SURNAMES } from '../src/data/names'
 
@@ -21,7 +22,7 @@ const sheet = (name: string, over: Partial<Sheet> = {}): Sheet => ({ ...emptyShe
 const session = (id: string, branch: string, parent?: string, over: Partial<Session> = {}): Session =>
   ({ id, branch, parent, title: id, status: 'played', summary: '', party: [], shared: true, ...over })
 const campaign = (): Campaign => ({
-  profile: { name: 'Test', pitch: '', createdAt: '' }, notes: [], invites: [], photos: [],
+  profile: { name: 'Test', pitch: '', createdAt: '' }, notes: [], invites: [], photos: [], scenes: [], preps: [], plays: [],
   branches: [{ id: 'main', name: 'Main', kind: 'main' }, { id: 'xmas', name: 'Xmas', kind: 'oneshot' }],
   sessions: [
     session('s0', 'main', undefined, { party: [{ id: 'violet', sheet: sheet('Violet') }, { id: 'mags', sheet: sheet('Mags') }] }),
@@ -418,5 +419,56 @@ describe('editing files directly', () => {
     store.setSession({ ...store.campaign!.sessions.find((s) => s.id === 's1')!, summary: 'kept' }); await store.flush()
     release(); await refresh
     expect(store.campaign!.sessions.find((s) => s.id === 's1')!.summary).toBe('kept')
+  })
+})
+
+describe('scenes and play', () => {
+  const at = (min: number) => Date.parse('2027-01-01T19:00:00Z') + min * 60_000
+  const scene = (id: string, over = {}) => normalizeScene(id, { session: 's2', title: id, minutes: 10, ...over })
+  it('makes scenes from ordinary notes', () => {
+    const made = scenesFromNotes('s2', 'Bring dice.\n\n## The tavern (25 min)\nA thief.\n\n## Empty\n\n### The fight on the bridge\nRats.\n')
+    expect(made.map((s) => [s.title, s.mode, s.minutes])).toEqual([['Before you start', 'story', undefined], ['The tavern', 'story', 25], ['The fight on the bridge', 'battle', undefined]])
+    expect(scenesFromNotes('s2', '').map((s) => s.title)).toEqual(['The session'])
+    expect(scenesFromNotes('s2', 'Just a line.')[0]).toMatchObject({ title: 'The session', notes: 'Just a line.' })
+  })
+  it('keeps time for each scene, through a pause and a closed laptop', () => {
+    let p = startPlay('s2', 'a', at(0))
+    p = { ...settle(p, at(12)), scene: 'b' }
+    expect([sceneSeconds(p, 'a', at(15)), sceneSeconds(p, 'b', at(15)), totalSeconds(p, at(15))].map((x) => x / 60)).toEqual([12, 3, 15])
+    expect(behind(p, [scene('a'), scene('b')], at(25)) / 60).toBe(5)
+    expect(behind(p, [scene('a'), scene('skipped', { optional: true }), scene('b')], at(25)) / 60).toBe(5)
+    p = settle(p, at(20), false)
+    expect(totalSeconds(p, at(90)) / 60).toBe(20)
+    p = settle(p, at(90), true)
+    expect(totalSeconds(p, at(95)) / 60).toBe(25)
+    expect(totalSeconds(p, at(90 + 60 * 24)) / 60).toBe(20)
+  })
+  it('finds who a hook is for, and what to call them', () => {
+    const party = [{ id: 'oda', sheet: { name: 'Sister Oda Wick' } }, { id: 'x1', sheet: { name: 'Mabel Appleblossom' } }]
+    expect([whoIs(party, 'Oda')?.id, whoIs(party, 'Mabel Appleblossom')?.id, whoIs(party, 'x1')?.id, whoIs(party, 'Wren')]).toEqual(['oda', 'x1', 'x1', undefined])
+    expect(callName('Sister Oda Wick')).toBe('Oda')
+  })
+  const file = { format: SCENES_FORMAT, prep: { cast: [{ id: 'bess', name: 'Bess' }] }, scenes: [{ id: 'tavern', title: 'Tavern', cast: ['bess'] }, { title: 'Bridge', mode: 'battle' }] }
+  it('reads a scenes file, and refuses one that mentions people who aren’t in it', () => {
+    const { prep, scenes } = readScenes(JSON.stringify(file), 's2', [])
+    expect(scenes.map((s) => [s.id, s.session, s.order, s.mode])).toEqual([['tavern', 's2', 0, 'story'], ['s2-bridge', 's2', 1, 'battle']])
+    expect(readScenes(JSON.stringify(scenesFile(prep, scenes)), 's2', scenes)).toEqual({ prep, scenes })
+    expect(readScenes(JSON.stringify(file), 's1', scenes).scenes.every((s) => !scenes.some((x) => x.id === s.id))).toBe(true)
+    expect(() => readScenes(JSON.stringify({ ...file, prep: {} }), 's2', [])).toThrow(/mentions the person “bess”/)
+    expect(() => readScenes('{}', 's2', [])).toThrow(/isn’t a scenes file/)
+  })
+  it('survives the campaign file, and is listed as a change', () => {
+    const { prep, scenes } = readScenes(JSON.stringify(file), 's2', [])
+    const play = { ...startPlay('s2', 'tavern', at(0)), trackers: { trust: 2 }, clues: ['bell'] }
+    const c: Campaign = { ...campaign(), scenes, preps: [prep], plays: [play] }, back = fromBundle(JSON.parse(JSON.stringify(toBundle(c))))
+    expect([inOrder(back.scenes, 's2'), back.preps, back.plays]).toEqual([scenes, [prep], [play]])
+    expect(changesFrom(c, back)).toEqual([])
+    expect(changesFrom(campaign(), c).map((x) => x.kind)).toEqual(['scene', 'scene', 'prep', 'play'])
+  })
+  it('ignores anything malformed', () => {
+    expect(normalizeScene('a', { mode: 'dance', beats: ['x', 3, ''], rolls: [{}, { what: 'y', difficulty: 'hard' }] })).toMatchObject({ mode: 'story', beats: ['x'], rolls: [{ what: 'y' }] })
+    expect(normalizePrep('a', { foes: [{ name: 'no id' }], cast: 'none' })).toMatchObject({ foes: [], cast: [] })
+    expect(normalizePlay('a', { foes: { k: { hp: 2 } }, modes: { a: 'battle', b: 'x' } })).toMatchObject({ foes: { k: { hp: 2, stress: 0 } }, modes: { a: 'battle' } })
+    expect(sceneProblems([scene('a', { foes: [{ foe: 'rat' }] })], [])).toHaveLength(1)
   })
 })

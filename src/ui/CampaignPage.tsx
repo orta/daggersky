@@ -13,12 +13,14 @@ import { EditCampaign } from './EditCampaign'
 import { CardFields, ExperienceFields, GearFields, NumberFields, PersonFields, StoryFields, TraitFields } from './fields'
 import { srd } from '../core/srd'
 import { PhotoButtons, Portrait } from './Photo'
+import { PlayView } from './Play'
+import { SceneList } from './Scenes'
 import { heritage, SheetView, Trackers } from './Sheet'
 import { useStore } from './useStore'
 
-interface Props { did: string; campaignKey: string; account: Account | null; session?: string; character?: string; /** Which files to show, when editing the campaign directly. */ edit?: string }
+interface Props { did: string; campaignKey: string; account: Account | null; session?: string; character?: string; /** Running the session, rather than reading it. */ play?: boolean; /** Which files to show, when editing the campaign directly. */ edit?: string }
 
-export function CampaignPage({ did, campaignKey, account, session: sid, character, edit }: Props) {
+export function CampaignPage({ did, campaignKey, account, session: sid, character, edit, play }: Props) {
   const store = useMemo(() => new CampaignStore(did === 'local' ? new LocalBackend(campaignKey) : new SpaceBackend(account!, did, campaignKey)), [])
   useStore(store)
   const [dialog, setDialog] = useState<'invite' | 'people' | 'file' | 'about' | ''>('')
@@ -43,6 +45,8 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
   const main = mainBranches(c)[0] ?? c.branches[0]
   const played = c.sessions.find((s) => s.id === sid) ?? (main && headOf(c.sessions, main.id)) ?? c.sessions[0]
   const member = character && played ? partyAt(c.sessions, played.id).find((m) => m.id === character) : undefined
+
+  if (play && gm && played?.id === sid) return <PlayView store={store} c={c} session={played!} home={campaignPath(did, campaignKey, played!.id)} place={`${did}/${campaignKey}`} />
 
   return (
     <main class="campaign">
@@ -87,6 +91,7 @@ function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore
   const t = useTask()
   const party = partyAt(c.sessions, s.id).sort((a, b) => Number(b.sheet.playerDid === me && !!me) - Number(a.sheet.playerDid === me && !!me))
   const note = c.notes.find((n) => n.id === `session.${s.id}`) ?? { id: `session.${s.id}`, body: '' }
+  const record = c.plays.find((p) => p.id === s.id), running = record && !record.endedAt
   const next = childrenOf(c.sessions, s.id).find((x) => x.branch === s.branch)
   const set = (patch: Partial<Session>) => store.setSession({ ...s, ...patch })
   const open = (id: string) => go(campaignPath(base.did, base.campaignKey, id).slice(1))
@@ -107,6 +112,7 @@ function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore
           <button disabled={t.busy} onClick={() => t.run(() => store.share(s.id, !s.shared))}>{s.shared ? 'Hide from the party' : 'Share with the party'}</button>
         </div>
       </div>}
+      {gm && <div class="actions"><button class="primary play-button" onClick={() => go(`${campaignPath(base.did, base.campaignKey, s.id).slice(1)}/play`)}><svg viewBox="0 0 16 26" aria-hidden="true"><path d="M8 0l2.600 9.200L16 11l-5.400 1.800L8 26l-2.600-13.200L0 11l5.400-1.800z" /></svg>{running ? 'Carry on playing' : 'Play this session'}</button></div>}
       <Problem text={t.error} />
     </header>
 
@@ -121,6 +127,8 @@ function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore
       <Slots label="Fear" kind="fear" value={note.fear ?? 0} max={12} onChange={gm ? (fear) => store.setNote({ ...note, fear }) : undefined} />
       {gm && noting ? <Field label="Notes" rows={8} value={note.body} max={100000} onInput={(body) => store.setNote({ ...note, body })} /> : note.body ? <Prose text={note.body} /> : <p class="hint">Nothing written yet.</p>}
     </section>}
+
+    {gm && <SceneList store={store} c={c} session={s} />}
 
     <section class="party">
       <div class="section-head"><h3>The party</h3>{gm && <button class="plain" onClick={() => setAdding(true)}>Add a character</button>}</div>
@@ -142,7 +150,7 @@ function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore
       {c.sessions.length > 1 && <button class="danger" onClick={() => {
         const later = childrenOf(c.sessions, s.id)
         if (later.length) return t.setError(`“${later[0].title}” follows on from this. Delete that first.`)
-        if (confirm(`Delete “${s.title}”, its notes, and any character changes made in it? This can’t be undone.`)) { store.removeSession(s.id); open(s.parent ?? c.sessions.find((x) => x.id !== s.id)!.id) }
+        if (confirm(`Delete “${s.title}”, its notes, its scenes, and any character changes made in it? This can’t be undone.`)) { store.removeSession(s.id); open(s.parent ?? c.sessions.find((x) => x.id !== s.id)!.id) }
       }}>Delete session</button>}
     </section>}
     {fork && <ForkDialog store={store} c={c} from={s} onClose={() => setFork(false)} onDone={open} />}
@@ -301,7 +309,7 @@ const agentBrief = (json: string) => `Below is my Daggerheart campaign as a JSON
 
 - Keep every "id", "branch" and "parent" exactly as it is. New ids use lowercase letters, numbers and hyphens.
 - A session holds only the sheets that changed in it. Anyone not listed carries over from the session in "parent". To change a character, put their complete sheet in the "party" of the session where the change happened.
-- "summary" is read by the players. "notes" and "characterNotes" are for me alone: never copy anything from them into a summary, title or sheet.
+- "summary" is read by the players. "notes" and "characterNotes" are for me alone: never copy anything from them into a summary, title or sheet. The same goes for "scenes", "prep" and "play", which hold my plans and how a session went.
 - New sessions should have "shared": false, so I can check them first.
 
 ${json}`

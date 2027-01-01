@@ -1,3 +1,5 @@
+import type { Play, Prep, Scene } from './scenes'
+
 export const TRAITS = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'] as const
 export type Trait = (typeof TRAITS)[number]
 
@@ -77,6 +79,10 @@ export interface Campaign {
   /** GM only. */
   invites: Invite[]
   photos: Photo[]
+  /** GM only, like the two below: what's planned for a session, and how it went at the table. */
+  scenes: Scene[]
+  preps: Prep[]
+  plays: Play[]
 }
 
 export const emptyMarks = (): Marks => ({ hp: 0, stress: 0, armor: 0, hope: 2, handfuls: 1, bags: 0, chests: 0 })
