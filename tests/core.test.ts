@@ -4,9 +4,17 @@ import { CampaignFiles } from '../src/core/files'
 import { branchSessions, chartRows, findProblems, headOf, partyAt, shareProblem, withoutCharacter, withSheet } from '../src/core/history'
 import { pack, packCharacter, unpack, unpackCharacter } from '../src/core/links'
 import { emptySheet, normalizeSheet, slugId, type Campaign, type Session, type Sheet } from '../src/core/model'
-import { sheetGaps, statsFor } from '../src/core/rules'
+import { fillTraits, keepsakes, sheetGaps, statsFor, usualKit } from '../src/core/rules'
+import { srd } from '../src/core/srd'
+import { ANCESTRY_CONSTELLATIONS, COMMUNITY_CONSTELLATIONS, CONSTELLATIONS } from '../src/data/constellations'
 import { CampaignStore, createCampaign } from '../src/core/store'
 import type { Backend, Rec, Scope } from '../src/core/backend'
+import { describeShape } from '../src/ui/TraitShape'
+import { expressPicks, give, takeBack } from '../src/core/express'
+import { BOTH, STORY } from '../src/data/card-uses'
+import { GEAR } from '../src/data/gear-constellations'
+import { EVENTS, QUOTES } from '../src/data/experiences'
+import { EPITHETS, FIRST, suggestNames, SURNAMES } from '../src/data/names'
 
 const sheet = (name: string, over: Partial<Sheet> = {}): Sheet => ({ ...emptySheet(), name, ...over })
 const session = (id: string, branch: string, parent?: string, over: Partial<Session> = {}): Session =>
@@ -72,6 +80,110 @@ describe('rules', () => {
   })
   it('flags what a level 1 sheet is missing', () => {
     expect(sheetGaps(sheet('A', { class: 'Ranger', primary: 'Glowing Rings' })).join()).toMatch(/No subclass.*Glowing Rings is magical/)
+  })
+})
+
+describe('constellations', () => {
+  it.each([['class', srd.classes, CONSTELLATIONS], ['ancestry', srd.ancestries, ANCESTRY_CONSTELLATIONS], ['community', srd.communities, COMMUNITY_CONSTELLATIONS]])('has a whole one for every %s', (_, options, art) => {
+    expect(Object.keys(art).sort()).toEqual(options.map((o) => o.name).sort())
+    for (const { stars, lines, bright } of Object.values(art)) for (const i of [bright, ...lines.flat()]) expect(stars[i]).toBeDefined()
+  })
+})
+
+describe('trait shape', () => {
+  it('puts a character into words', () => {
+    expect(describeShape({ agility: 1, strength: -1, finesse: 1, instinct: 0, presence: 2, knowledge: 0 })).toBe('Magnetic, quick and deft, but easily shoved.')
+    expect(describeShape({})).toBe('Unremarkable.')
+  })
+  it('starts from the class, and keeps anything already chosen', () => {
+    expect(fillTraits({}, [0, -1, 1, 0, 2, 1])).toEqual({ agility: 0, strength: -1, finesse: 1, instinct: 0, presence: 2, knowledge: 1 })
+    const part = fillTraits({ strength: 2, knowledge: -1 }, [0, -1, 1, 0, 2, 1])
+    expect(part).toMatchObject({ strength: 2, knowledge: -1 })
+    expect(Object.values(part).sort((a, b) => b - a)).toEqual([2, 1, 1, 0, 0, -1])
+  })
+})
+
+describe('card uses', () => {
+  it('names real cards, each once', () => {
+    const all = [...STORY, ...BOTH], names = srd.cards.map((c) => c.name)
+    expect(all.filter((n) => !names.includes(n))).toEqual([])
+    expect(new Set(all).size).toBe(all.length)
+  })
+})
+
+describe('name ideas', () => {
+  it('has names for everything you can choose', () => {
+    for (const [names, options] of [[FIRST, srd.ancestries], [SURNAMES, srd.communities], [EPITHETS, srd.classes]] as const) expect(Object.keys(names).sort()).toEqual(options.map((o) => o.name).sort())
+  })
+  it('draws on the ancestry, community and class, without repeats', () => {
+    for (let i = 0; i < 50; i++) {
+      const names = suggestNames({ class: 'Bard', ancestry: 'Orc', community: 'Seaborne' })
+      expect(new Set(names).size).toBe(6)
+      for (const [j, n] of names.entries()) {
+        expect(FIRST.Orc.some((f) => n.startsWith(`${f} `))).toBe(true)
+        expect((j % 2 ? EPITHETS.Bard : SURNAMES.Seaborne).some((l) => n.endsWith(` ${l}`))).toBe(true)
+      }
+    }
+    expect(suggestNames({})).toHaveLength(6)
+  })
+})
+
+describe('experience ideas', () => {
+  it('has six whole ones for every community and class', () => {
+    for (const [ideas, options] of [[EVENTS, srd.communities], [QUOTES, srd.classes]] as const) {
+      expect(Object.keys(ideas).sort()).toEqual(options.map((o) => o.name).sort())
+      const all = Object.values(ideas).flat()
+      for (const list of Object.values(ideas)) expect(list).toHaveLength(6)
+      for (const i of all) expect(i.text.length > 5 && i.helps.length > 5).toBe(true)
+      expect(new Set(all.map((i) => i.text)).size).toBe(all.length)
+    }
+  })
+})
+
+describe('express', () => {
+  const start = (o: object) => ({ ...emptySheet(), ...o })
+  it('finishes any character with nothing left open', () => {
+    for (const c of srd.classes) for (const a of srd.ancestries) for (const m of srd.communities) {
+      const s = start({ name: 'Test', class: c.name, ancestry: a.name, community: m.name })
+      const full = { ...s, ...expressPicks(s) }
+      expect(sheetGaps(full)).toEqual([])
+      expect(c.subclasses).toContain(full.subclass)
+      for (const card of full.cards) expect(srd.cards.find((x) => x.name === card)?.level).toBe(1)
+    }
+  })
+  it('can rely on both subclasses of a class casting with the same trait', () => {
+    for (const c of srd.classes) expect(new Set(c.subclasses.map((n) => srd.subclasses.find((s) => s.name === n)!.spellcast)).size).toBe(1)
+  })
+  it('leaves your own choices alone', () => {
+    const s = start({ class: 'Wizard', subclass: 'School of Knowledge', cards: ['Reassurance'], primary: 'Broadsword', experiences: [{ name: 'Mine', bonus: 2 }] })
+    const p = expressPicks(s)
+    expect(p).not.toHaveProperty('subclass'); expect(p).not.toHaveProperty('primary'); expect(p).not.toHaveProperty('secondary')
+    expect(p.cards).toHaveLength(3); expect(p.cards![0]).toBe('Reassurance'); expect(p.experiences![0].name).toBe('Mine')
+    expect(expressPicks(emptySheet())).toEqual({})
+    const quote = { name: 'Mine', bonus: 2 }
+    expect(expressPicks(start({ class: 'Bard', community: 'Seaborne', experiences: [{ name: '', bonus: 2 }, quote] })).experiences).toEqual([{ name: EVENTS.Seaborne[0].text, bonus: 2 }, quote])
+  })
+  it('can be taken back, apart from what you changed', () => {
+    const s = start({ class: 'Bard', cards: ['Enrapture'] }), g = JSON.parse(JSON.stringify(give(s)))
+    const full = { ...s, ...g.picks }
+    expect(normalizeSheet(takeBack(full, g))).toEqual(normalizeSheet(s))
+    expect(takeBack({ ...full, armor: 'Leather Armor' }, g).armor).toBe('Leather Armor')
+  })
+})
+
+describe('starting kit', () => {
+  it('has a whole constellation for every item', () => {
+    const items = [...srd.weapons, ...srd.armor].filter((x) => x.tier === 1).map((x) => x.name)
+    expect(Object.keys(GEAR).sort()).toEqual(items.sort())
+    for (const { stars, lines, bright } of Object.values(GEAR)) for (const i of [bright, ...lines.flat()]) expect(stars[i]).toBeDefined()
+  })
+  it('gives every class a weapon, armour and two keepsakes to choose from', () => {
+    for (const c of srd.classes) {
+      const kit = usualKit(c)
+      expect(kit.primary && kit.armor).toBeTruthy()
+      expect(!!kit.secondary).toBe(!!c.suggested.secondary)
+      expect(keepsakes(c)).toHaveLength(2)
+    }
   })
 })
 

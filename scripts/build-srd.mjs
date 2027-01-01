@@ -20,7 +20,7 @@ const srd = {
     features: feats(c.feature), background: questions(c.background), connections: questions(c.connection),
   })),
   subclasses: load('subclasses').map((s) => ({
-    name: s.name, blurb: s.description, spellcast: s.spellcast_trait ?? '', foundation: feats(s.foundation),
+    name: s.name, blurb: s.description.replace(/^_|_$/g, ''), spellcast: s.spellcast_trait ?? '', foundation: feats(s.foundation),
     specialization: feats(s.specialization), mastery: feats(s.mastery),
   })),
   ancestries: load('ancestries').map((a) => ({ name: a.name, blurb: a.description.split('\n')[0], features: feats(a.feature) })),

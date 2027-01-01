@@ -13,10 +13,13 @@ export const campaignPath = (did: string, key: string, session?: string, charact
   `#/c/${did}/${key}${session ? `/s/${session}` : ''}${character ? `/p/${character}` : ''}`
 export const siteLink = (hash: string) => location.origin + location.pathname + hash
 
+const EXPRESS = 'daggersky:express'
+
 export function App() {
   const [route, setRoute] = useState(readRoute)
   const [account, setAccount] = useState<Account | null>()
   const [error, setError] = useState('')
+  const [express, setExpress] = useState(() => { try { return localStorage.getItem(EXPRESS) === 'on' } catch { return false } })
 
   useEffect(() => {
     resume().then((r) => {
@@ -36,7 +39,7 @@ export function App() {
 
   const [page, a, b, ...rest] = route
   let body
-  if (page === 'invite' && a) body = <Wizard key={a} link={a} />
+  if (page === 'invite' && a) body = <Wizard key={a} link={a} express={express} />
   else if (account === undefined && !(page === 'c' && a === 'local')) body = <p class="loading" role="status">Opening…</p>
   else if (page === 'add' && a) body = <AddCharacter key={a} link={a} account={account ?? null} />
   else if (page === 'c' && a && b) {
@@ -49,6 +52,7 @@ export function App() {
     <>
       <header class="top">
         <a class="brand" href="#/"><svg viewBox="0 0 16 26" aria-hidden="true"><path d="M8 0l2.600 9.200L16 11l-5.400 1.800L8 26l-2.600-13.200L0 11l5.400-1.800z" /></svg>{APP_NAME}</a>
+        {page === 'invite' && <label class="express"><input type="checkbox" role="switch" checked={express} onChange={(e) => { const on = e.currentTarget.checked; setExpress(on); try { localStorage.setItem(EXPRESS, on ? 'on' : 'off') } catch {} }} />Express</label>}
         {account && <span class="who">@{account.handle} <button type="button" class="plain" onClick={async () => { await signOut(account).catch(() => {}); setAccount(null); go('/') }}>Sign out</button></span>}
       </header>
       {error && <p class="problem banner" role="alert">{error}</p>}

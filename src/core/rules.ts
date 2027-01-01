@@ -1,7 +1,17 @@
-import type { Sheet, StatBlock, Trait } from './model'
-import { find, srd, type Feature } from './srd'
+import { TRAITS, type Sheet, type StatBlock, type Trait } from './model'
+import { find, srd, type Feature, type SrdClass } from './srd'
 
 export const STANDARD_TRAITS = [2, 1, 1, 0, 0, -1]
+
+/** Every trait with a number: what's chosen already, then the suggested spread, or what's left of the standard one. */
+export function fillTraits(traits: Sheet['traits'], suggested?: number[]): Sheet['traits'] {
+  if (TRAITS.every((t) => traits[t] !== undefined)) return traits
+  if (suggested && TRAITS.every((t) => traits[t] === undefined)) return Object.fromEntries(TRAITS.map((t, i) => [t, suggested[i]]))
+  const left = [...STANDARD_TRAITS]
+  for (const t of TRAITS) { const i = left.indexOf(traits[t]!); if (i >= 0) left.splice(i, 1) }
+  return Object.fromEntries(TRAITS.map((t) => [t, traits[t] ?? left.shift() ?? 0]))
+}
+
 export interface Stats extends StatBlock { traits: Partial<Record<Trait, number>>; why: Partial<Record<keyof StatBlock, string[]>> }
 
 /** Work out the numbers on the sheet, and keep the working so it can be shown. */
@@ -46,6 +56,12 @@ export function statsFor(s: Sheet): Stats {
   }
   return { ...out, traits, why }
 }
+
+/** The weapons and armour the rules suggest for a class. */
+export const usualKit = (c: SrdClass): Pick<Sheet, 'primary' | 'secondary' | 'armor'> =>
+  ({ primary: find(srd.weapons, c.suggested.primary)?.name, secondary: find(srd.weapons, c.suggested.secondary)?.name, armor: find(srd.armor, c.suggested.armor)?.name })
+/** Each class starts with one of two odd things, which the rules write as "a this or a that". */
+export const keepsakes = (c: SrdClass): string[] => c.items.split(' or ').map((x) => x[0].toUpperCase() + x.slice(1))
 
 /** Ancestry features, allowing for mixed ancestry (first feature of one, second of the other). */
 export function heritageFeatures(s: Sheet): Feature[] {

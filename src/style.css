@@ -27,6 +27,11 @@ small { font-size: .95rem; color: var(--soft); font-weight: 400; font-family: va
 .brand svg { height: 1.5rem; fill: var(--hope); }
 .who { font-size: 1rem; text-align: right; overflow-wrap: anywhere; }
 .who .plain { color: inherit; margin-left: .5rem; }
+/* Express: a switch in the page header. */
+.express { display: flex; gap: .55rem; align-items: center; margin-left: auto; font-weight: 700; cursor: pointer; white-space: nowrap; padding: .3rem 0; }
+.express input[type=checkbox] { appearance: none; position: relative; margin: 0; width: 2.7rem; height: 1.5rem; border-radius: 1rem; border: 2px solid #7f93c9; cursor: pointer; }
+.express input::before { content: ''; position: absolute; top: 50%; left: .2rem; width: .95rem; height: .95rem; translate: 0 -50%; border-radius: 50%; background: #7f93c9; }
+.express input:checked { background: var(--hope); border-color: var(--hope); } .express input:checked::before { left: calc(100% - 1.15rem); background: #18203a; }
 footer { padding: 2.5rem clamp(1rem, 3vw, 2rem); color: var(--soft); font-size: .9rem; }
 footer p { max-width: 80ch; }
 
@@ -148,8 +153,62 @@ details > summary { cursor: pointer; } .sheet summary { font-weight: 700; } .she
 .wizard nav ol { list-style: none; display: grid; position: sticky; top: 1.5rem; }
 .wizard nav button { border: 0; background: none; text-align: left; width: 100%; padding: .55rem .8rem; border-left: 4px solid var(--line); border-radius: 0; font-weight: 400; font-size: 1.1rem; }
 .wizard nav .past { border-color: var(--blue); } .wizard nav .here { border-color: var(--hope); font-weight: 700; }
+.sky-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: .6rem; }
+.sky-grid label { position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; text-align: center; padding: .7rem .4rem .8rem; cursor: pointer; border-radius: 4px; background: var(--night); color: var(--moon); }
+.sky-grid label svg { overflow: visible; width: min(100%, 5.6rem); aspect-ratio: 1; margin-bottom: .35rem; }
+.sky-grid label polyline { fill: none; stroke: #7f93c9; stroke-width: 1.1; }
+.sky-grid label circle { fill: var(--moon); } .sky-grid label path { fill: var(--hope); }
+.sky-grid label strong { font: 600 1.5rem/1.1 var(--display); }
+.sky-grid label span { color: #b3c0e2; font-size: 1rem; line-height: 1.25; }
+@media (hover: hover) { .sky-grid label:hover { background: var(--night-2); } }
+.many label svg { width: 4.3rem; } .many label strong { font-size: 1.3rem; } .many label span { font-size: .95rem; line-height: 1.15; }
+.sky-grid label:has(:checked) { background: var(--night-2); box-shadow: 0 0 0 3px var(--hope); }
+.sky-grid label:has(:checked) polyline { stroke: var(--hope); }
+.sky-grid label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 4px; }
+.sky-about { position: relative; grid-column: 1 / -1; display: grid; gap: .6rem; margin: .5rem 0 .4rem; padding: .9rem 1.1rem 1rem; background: var(--paper); border: 3px solid var(--hope); border-radius: 4px; }
+.sky-about[hidden] { display: none; }
+.sky-about::before { content: ''; position: absolute; bottom: 100%; left: calc((var(--column) + .5) * 100% / var(--columns)); translate: -50%; border: .6rem solid transparent; border-top: 0; border-bottom-color: var(--hope); }
+.sky-about h2 { font-size: 1.7rem; } .gives { display: grid; gap: .5rem; } .many .gives { grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.sky-about dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, auto)); gap: .5rem 1.4rem; }
+.sky-about dl div { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: baseline; align-content: start; }
+.sky-about dt { font-weight: 700; } .sky-about dd:not(.hint) { font: 600 1.45rem/1.15 var(--display); } .sky-about dd.hint { flex-basis: 100%; line-height: 1.3; }
+/* Choosing from a grid: the cards slide over the descriptions, so one looks uncovered and the other covered up. */
+.wizard h1 { view-transition-name: wizard-title; } .wizard .lede { view-transition-name: wizard-lede; } .wizard nav { view-transition-name: wizard-steps; } .wizard .choices { view-transition-name: wizard-choices; } .wizard .sticky { view-transition-name: wizard-buttons; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .32s; animation-timing-function: cubic-bezier(.3, .1, .2, 1); }
+::view-transition-group(*.sky-card) { z-index: 1; } ::view-transition-group(wizard-buttons) { z-index: 2; }
+::view-transition-old(*.sky-about) { animation-duration: .12s; } ::view-transition-new(*.sky-about) { animation-duration: .2s; }
+.sky-about summary { color: var(--blue); width: fit-content; } .sky-about details > * + * { margin-top: .7rem; }
+/* Traits: a hexagon of stars. Sizes follow the chart, so it's the same shape on any screen. */
+.shape { position: relative; container-type: inline-size; width: 100%; max-width: 30rem; aspect-ratio: 100 / 112; border-radius: 4px; background: var(--night); color: var(--moon); user-select: none; -webkit-user-select: none; }
+.shape svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shape .ring, .shape line { fill: none; stroke: #47599066; stroke-width: .35; } .shape .drawn { fill: #e5a82326; stroke: var(--hope); stroke-width: .7; stroke-linejoin: round; }
+.shape .star { position: absolute; translate: -50% -50%; width: clamp(2.1rem, 11.6cqw, 3.2rem); aspect-ratio: 1; padding: 0; border: 2px solid var(--night); border-radius: 50%; font-size: 1.15rem; font-variant-numeric: tabular-nums; cursor: grab; touch-action: none; fill: none; stroke: none; }
+.shape .star::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+.shape .n2 { background: var(--hope); color: #18203a; } .shape .n1 { background: #dfe7fa; color: #18203a; } .shape .n0 { background: #7f93c9; color: #0c1733; } .shape .n-1 { background: #6a3fb0; color: #fff; }
+.shape .star:hover:not(:disabled) { border-color: var(--moon); } .shape .star[aria-pressed=true] { box-shadow: 0 0 0 4px var(--hope); } .shape .star.held { cursor: grabbing; z-index: 2; box-shadow: 0 .3rem 1.2rem #000a; scale: 1.15; }
+.trait-label { position: absolute; width: 32%; display: grid; text-align: center; line-height: 1.2; cursor: pointer; } .trait-label strong { font: 600 clamp(1.1rem, 5.4cqw, 1.5rem)/1.1 var(--display); } .trait-label span { color: #b3c0e2; font-size: clamp(.8rem, 3.9cqw, 1rem); } .trait-label em { color: var(--hope); font-style: normal; font-size: clamp(.8rem, 3.9cqw, 1rem); } .trait-label.on strong { color: var(--hope); }
+.spoke0 { bottom: 84%; left: 34%; } .spoke1, .spoke5 { bottom: 71%; } .spoke2, .spoke4 { top: 71%; } .spoke3 { top: 84%; left: 34%; } .spoke1, .spoke2 { right: 1%; } .spoke4, .spoke5 { left: 1%; }
+.shape-words { font: 600 1.55rem/1.15 var(--display); text-wrap: balance; }
+/* The kit: what's in each hand and on their back, over the numbers it gives them. */
+.loadout { view-transition-name: loadout; border-radius: 4px; color: var(--moon); background-color: var(--night); background-image: radial-gradient(circle at 34% 9%, #fff9 0 1.1px, transparent 1.7px), radial-gradient(circle at 67% 44%, #fff8 0 1px, transparent 1.6px), radial-gradient(circle at 96% 20%, #fffa 0 1.2px, transparent 1.8px), radial-gradient(circle at 4% 58%, #fff8 0 1px, transparent 1.6px); }
+.loadout-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; padding: .5rem; }
+.loadout button { display: grid; justify-items: center; align-content: start; gap: .1rem; padding: .6rem .3rem .8rem; border: 0; background: none; color: inherit; font-weight: 400; line-height: 1.2; }
+.loadout button:hover { background: #ffffff12; } .loadout button[aria-pressed=true] { background: var(--night-2); box-shadow: 0 0 0 3px var(--hope); }
+.loadout svg { overflow: visible; width: min(74%, 8.5rem); aspect-ratio: 1; margin: .5rem 0; } .loadout .faint svg { opacity: .3; }
+.loadout polyline { fill: none; stroke: #7f93c9; stroke-width: 1.1; } .loadout circle { fill: var(--moon); } .loadout path { fill: var(--hope); } .loadout .empty { fill: none; stroke: #7f93c9; stroke-width: 1.1; stroke-dasharray: 2 5; stroke-linecap: round; }
+.loadout small, .loadout button span { color: #b3c0e2; } .loadout button strong { font: 600 1.45rem/1.1 var(--display); }
+.loadout dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem .9rem; padding: .7rem 1rem .9rem; border-top: 1.5px solid #47599080; }
+.loadout dl div { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: baseline; align-content: start; } .loadout dt { font-weight: 700; } .loadout dd { font: 600 1.6rem/1.1 var(--display); color: var(--hope); } .loadout dd.what { flex-basis: 100%; font: 400 .95rem/1.25 var(--text); color: #b3c0e2; }
+.kit-title { font-size: 1.55rem; margin-top: .5rem; }
+.picked { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; min-height: 2.6rem; } .picked button { border-color: var(--hope); padding: .45rem .7rem; }
+.tabs { display: flex; border-bottom: 3px solid var(--line); } .tabs button { flex: 1; border: 0; border-radius: 4px 4px 0 0; background: none; padding: .7rem .5rem; margin-bottom: -3px; border-bottom: 3px solid transparent; font: 600 1.35rem/1.1 var(--display); color: var(--soft); }
+.tabs [aria-selected=true] { color: var(--ink); background: var(--paper); border-color: var(--hope); } .tabs + .choices { margin-top: -.9rem; } .tabs + .choices > .choice:first-child { border-top: 0; }
 fieldset { border: 0; min-width: 0; } legend { margin-bottom: .5rem; }
 .group { display: grid; gap: .9rem; } .group > button { justify-self: start; }
+.ideas { display: grid; gap: .5rem; } .ideas > .plain { justify-self: start; } .ideas [aria-pressed=true] { border-color: var(--hope); box-shadow: 0 0 0 2px var(--hope); }
+.idea-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .5rem; } .idea-list button { display: grid; gap: .2rem; align-content: start; text-align: left; } .idea-list strong { font-size: 1.1rem; } .idea-list small { font-weight: 400; line-height: 1.3; }
+.two-slots { gap: 1.6rem; } .slot-group { gap: .7rem; } .slot-group .field label { font: 600 1.55rem/1.1 var(--display); }
 .choices { display: grid; } .choices > .hint { margin-bottom: .5rem; }
 .choice { border-top: 1.5px solid var(--line); padding: .7rem .6rem; display: grid; gap: .2rem; } .choice.on { background: var(--paper); box-shadow: inset 5px 0 var(--hope); padding-left: 1rem; }
 .choice label { display: flex; gap: .7rem; cursor: pointer; } .choice label span { display: grid; } .choice strong { font-size: 1.15rem; }
@@ -166,7 +225,10 @@ dialog::backdrop { background: #0a1228b3; }
   h1, input.title, .session-head h2 { font-size: 2.1rem; }
   .home, .campaign, .wizard { grid-template-columns: minmax(0, 1fr); }
   .campaign { background: none; } .side { position: static; min-height: 0; max-height: none; padding-bottom: 1.2rem; }
-  .wizard { gap: 1rem; } .wizard nav { overflow-x: auto; margin: 0 -1rem; padding: 0 1rem; } .wizard nav ol { display: flex; position: static; } .wizard nav button { border-left: 0; border-bottom: 4px solid var(--line); white-space: nowrap; }
+  .wizard { gap: 1rem; padding-top: .8rem; } .wizard .lede { font-size: 1.125rem; } .wizard > section { gap: 1rem; } .wizard nav { position: relative; overflow-x: auto; margin: 0 -1rem; padding: 0 1rem; } .wizard nav ol { display: flex; position: static; } .wizard nav button { border-left: 0; border-bottom: 4px solid var(--line); white-space: nowrap; }
+  .sky-about { padding: .7rem .8rem .8rem; } .sky-about > p { line-height: 1.4; } .sky-about dl div:last-child { grid-column: 1 / -1; }
+  .sky-grid { gap: .45rem; } .sky-grid label { padding: .45rem .2rem .6rem; } .sky-grid label svg { width: 4.3rem; margin-bottom: .2rem; } .sky-grid label strong { font-size: min(1.25rem, 5vw); } .sky-grid label span { font-size: .9rem; line-height: 1.15; }
+  .loadout button strong { font-size: min(1.2rem, 4.7vw); } .loadout button span, .loadout small { font-size: .9rem; } .loadout dl { grid-template-columns: 1fr 1fr; padding: .7rem .8rem .8rem; }
   .traits { grid-template-columns: repeat(3, 1fr); } .onward .danger { margin-left: 0; }
 }
-@media (prefers-reduced-motion: no-preference) { .slot::before { transition: background .12s; } }
+@media (prefers-reduced-motion: no-preference) { .express input::before { transition: left .15s; } .slot::before { transition: background .12s; } }

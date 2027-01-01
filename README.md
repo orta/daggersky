@@ -49,7 +49,7 @@ yarn test
 - Space data is access-controlled, not encrypted. Whoever runs the GM's server could read it.
 - Someone you remove can keep reading from a page they already have open for up to an hour.
 - Only the GM can edit. If the GM has a campaign open in two places, each catches up within 30 seconds, and the last save of a session wins. "Edit campaign" is stricter: it won't replace a file that has changed since it was read.
-- The wizard makes level 1 characters. After that, the GM changes the sheet by hand.
+- The wizard makes level 1 characters. Its Express switch asks only for a class, ancestry, community, traits and name, and fills in the rest from `src/core/express.ts`. After that, the GM changes the sheet by hand.
 
 ## Licence and credits
 

@@ -10,7 +10,7 @@ import { campaignPath, go, siteLink } from './App'
 import { CopyButton, Dialog, Field, Problem, Prose, saveFile, Select, Slots, useTask } from './bits'
 import { Chart } from './Chart'
 import { EditCampaign } from './EditCampaign'
-import { CardFields, GearFields, NumberFields, PersonFields, StoryFields, TraitFields } from './fields'
+import { CardFields, ExperienceFields, GearFields, NumberFields, PersonFields, StoryFields, TraitFields } from './fields'
 import { srd } from '../core/srd'
 import { heritage, SheetView, Trackers } from './Sheet'
 import { useStore } from './useStore'
@@ -209,7 +209,8 @@ function CharacterPanel({ store, c, session, member, back }: { store: CampaignSt
     </div></fieldset>
     <NumberFields sheet={draft} set={set} />
     <TraitFields sheet={draft} set={set} free />
-    <GearFields sheet={draft} set={set} allTiers />
+    <GearFields sheet={draft} set={set} />
+    <ExperienceFields sheet={draft} set={set} />
     <StoryFields sheet={draft} set={set} />
     <CardFields sheet={draft} set={set} />
     <div class="actions sticky"><button onClick={() => setDraft(undefined)}>Discard changes</button><button class="primary" onClick={() => { save(normalizeSheet({ ...draft, playerDid: member.sheet.playerDid }), 0); setDraft(undefined) }}>Save {draft.name || 'character'}</button></div>
