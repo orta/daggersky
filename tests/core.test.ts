@@ -22,7 +22,7 @@ const sheet = (name: string, over: Partial<Sheet> = {}): Sheet => ({ ...emptyShe
 const session = (id: string, branch: string, parent?: string, over: Partial<Session> = {}): Session =>
   ({ id, branch, parent, title: id, status: 'played', summary: '', party: [], shared: true, ...over })
 const campaign = (): Campaign => ({
-  profile: { name: 'Test', pitch: '', createdAt: '' }, notes: [], invites: [], photos: [], scenes: [], preps: [], plays: [],
+  profile: { name: 'Test', pitch: '', createdAt: '' }, notes: [], invites: [], photos: [], scenes: [], preps: [], plays: [], reviews: [],
   branches: [{ id: 'main', name: 'Main', kind: 'main' }, { id: 'xmas', name: 'Xmas', kind: 'oneshot' }],
   sessions: [
     session('s0', 'main', undefined, { party: [{ id: 'violet', sheet: sheet('Violet') }, { id: 'mags', sheet: sheet('Mags') }] }),

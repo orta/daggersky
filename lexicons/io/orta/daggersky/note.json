@@ -4,7 +4,7 @@
   "defs": {
     "main": {
       "type": "record",
-      "description": "GM notes. Keyed session.<id> or character.<id>.",
+      "description": "GM notes. Keyed campaign, session.<id>, character.<id>, rehearsal.<session id> or before.<session id>.",
       "key": "any",
       "record": {
         "type": "object",
@@ -22,7 +22,51 @@
             "description": "The GM's Fear.",
             "minimum": 0,
             "maximum": 12
+          },
+          "remarks": {
+            "type": "array",
+            "description": "In rehearsal notes: what the GM wants changed.",
+            "items": {
+              "type": "ref",
+              "ref": "#remark"
+            }
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "In rehearsal notes: when they were handed over."
+          },
+          "plan": {
+            "type": "unknown",
+            "description": "In before notes: the prep and scenes as they were when the rehearsal notes were handed over."
           }
+        }
+      }
+    },
+    "remark": {
+      "type": "object",
+      "required": [
+        "id",
+        "text"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        },
+        "about": {
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string"
         }
       }
     }

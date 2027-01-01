@@ -1,3 +1,4 @@
+import type { Review } from './rehearsal'
 import type { Play, Prep, Scene } from './scenes'
 
 export const TRAITS = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge'] as const
@@ -83,6 +84,8 @@ export interface Campaign {
   scenes: Scene[]
   preps: Prep[]
   plays: Play[]
+  /** Notes from rehearsing, and the version they were made on. */
+  reviews: Review[]
 }
 
 export const emptyMarks = (): Marks => ({ hp: 0, stress: 0, armor: 0, hope: 2, handfuls: 1, bags: 0, chests: 0 })

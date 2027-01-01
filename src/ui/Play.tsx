@@ -11,6 +11,7 @@ import type { CampaignStore } from '../core/store'
 import { suggestNames } from '../data/names'
 import { go } from './App'
 import { Dialog, Field, Prose, Slots } from './bits'
+import { Mark } from './Mark'
 import { Portrait } from './Photo'
 import { SheetView } from './Sheet'
 
@@ -89,6 +90,8 @@ export function PlayView({ store, c, session: s, home, place }: Props) {
   return play && !play.endedAt ? <Table {...shared} play={play} now={Math.max(now, Date.parse(play.at) || 0)} /> : <Before {...shared} play={play} />
 }
 
+/** Practising: the same screen, with notes to leave in place of a record to keep. */
+interface Rehearsal { count: number; state: 'writing' | 'waiting' | 'back'; near: boolean; /** Its own windows, which share this screen's colours. */ windows: ComponentChildren; onNotes: () => void; onNote: () => void }
 interface Shared { store: CampaignStore; c: Campaign; s: Session; home: string; prep: Prep; scenes: Scene[]; party: Member[]; fear: number; setFear: (n: number) => void; change: (fn: (p: Play) => Play) => void; setSheet: (id: string, sheet: Sheet) => void }
 const photoOf = (c: Campaign, id: string) => c.photos.find((p) => p.id === id)?.image
 const flip = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
@@ -122,8 +125,8 @@ function Here({ c, party, away, onChange }: { c: Campaign; party: Member[]; away
 
 /* ---- At the table ---- */
 
-function Table(p: Shared & { play: Play; now: number }) {
-  const { store, c, home, prep, scenes, fear, setFear, change, setSheet, play, now } = p
+export function Table(p: Shared & { play: Play; now: number; rehearsal?: Rehearsal }) {
+  const { rehearsal: reh, store, c, home, prep, scenes, fear, setFear, change, setSheet, play, now } = p
   const [panel, setPanel] = useState<Panel>('')
   const [who, setWho] = useState('')
   const at = Math.max(0, scenes.findIndex((x) => x.id === play.scene)), scene = scenes[at], next = scenes[at + 1]
@@ -148,8 +151,9 @@ function Table(p: Shared & { play: Play; now: number }) {
   useLayoutEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input, textarea, select')) return
-      const to = ({ s: 'stuck', r: 'roll', j: 'jot', l: 'rules' } as Record<string, Panel>)[e.key.toLowerCase()]
+      const to = ({ s: 'stuck', r: 'roll', j: reh ? '' : 'jot', l: 'rules' } as Record<string, Panel>)[e.key.toLowerCase()]
       if (to) setPanel(to)
+      else if (reh && e.key.toLowerCase() === 'n') reh.onNote()
       else if (e.key.toLowerCase() === 'b') toggleBattle()
       else if (e.key === 'ArrowRight') step(1)
       else if (e.key === 'ArrowLeft') step(-1)
@@ -163,9 +167,9 @@ function Table(p: Shared & { play: Play; now: number }) {
   const close = () => setPanel('')
   const sheet = p.party.find((m) => m.id === who)
   const quiet = party.filter((m) => !had.includes(m.id))
-  const cut = late > 300 ? scenes.slice(at).find((x) => x.cut)?.cut ?? 'Skip an optional scene, or end this one early.' : ''
+  const cut = late > 300 && !reh ? scenes.slice(at).find((x) => x.cut)?.cut ?? 'Skip an optional scene, or end this one early.' : ''
 
-  return <main class="play" data-mode={mode}>
+  return <main class={reh ? 'play rehearsing' : 'play'} data-mode={mode}>
     <header>
       <div class="play-top">
         <a class="leave" href={home}>Leave</a>
@@ -180,26 +184,28 @@ function Table(p: Shared & { play: Play; now: number }) {
         {prep.clues.length > 0 && <button onClick={() => setPanel('clues')}>Clues {play.clues.length}/{prep.clues.length}</button>}
         {prep.secret && <button onClick={() => setPanel('secret')}>The secret</button>}
         <span class="gap" />
-        <button class="primary" onClick={() => setPanel('stuck')}>Stuck? <kbd>S</kbd></button>
+        <button class={reh ? '' : 'primary'} onClick={() => setPanel('stuck')}>Stuck? <kbd>S</kbd></button>
         <button onClick={() => setPanel('roll')}>A roll <kbd>R</kbd></button>
-        <button onClick={() => setPanel('jot')}>Jot <kbd>J</kbd></button>
+        {!reh && <button onClick={() => setPanel('jot')}>Jot <kbd>J</kbd></button>}
         <button onClick={() => setPanel('rules')}>Look up <kbd>L</kbd></button>
-        <button onClick={() => setPanel('end')}>End session</button>
+        {!reh && <button onClick={() => setPanel('end')}>End session</button>}
       </div>
-      {store.save === 'failed' && <p class="problem" role="alert">Not saved to your account yet. It’s safe on this computer, and it’ll keep trying. {store.signedOut ? <>You’ve been signed out. <a href="#/" target="_blank">Sign in from a new tab</a>, then come back to this one.</> : store.saveError}</p>}
+      {reh && <div class="practice"><p><strong>Rehearsing.</strong> Only your notes are saved.</p>{reh.near && <span>Claude is here</span>}
+        <button onClick={reh.onNote}>Note on this scene <kbd>N</kbd></button><button onClick={reh.onNotes}>{reh.state === 'back' ? 'See the new version' : reh.state === 'waiting' ? 'With Claude' : `Notes (${reh.count})`}</button></div>}
+      {store.save === 'failed' && <p class="problem" role="alert">{reh ? 'Your notes aren’t saved yet.' : 'Not saved to your account yet. It’s safe on this computer, and it’ll keep trying.'} {reh && <button onClick={() => store.retry()}>Try again</button>} {store.signedOut ? <>You’ve been signed out. <a href="#/" target="_blank">Sign in from a new tab</a>, then come back to this one.</> : store.saveError}</p>}
     </header>
 
     <div class="stage" ref={main}>
       <div class="scene-head">
         <div>
           <p class="sub">{[scene.part !== scene.title && scene.part, scene.optional && 'Optional', `${at + 1} of ${scenes.length}`].filter(Boolean).join(' · ')}</p>
-          <h1>{scene.title}</h1>
+          <h1>{scene.title}</h1><Mark about="The scene" quote={scene.title} only />
         </div>
         <p class={scene.minutes && spent > scene.minutes * 60 ? 'scene-clock over' : 'scene-clock'}>{mins(spent)}{scene.minutes ? ` of ${scene.minutes}` : ''} min</p>
         <div class="modes" role="group" aria-label="How this scene is being run">{MODES.map((m) => <button aria-pressed={m === mode} onClick={() => setMode(m)}>{MODE_NAMES[m]}</button>)}</div>
       </div>
       {cut && <p class="cut"><strong>You’re {mins(late)} minutes behind.</strong> {cut}</p>}
-      {scene.must && <p class="must"><span>Must happen</span>{scene.must}</p>}
+      {scene.must && <p class="must"><span>Must happen</span>{scene.must}<Mark about="Must happen" quote={scene.must} /></p>}
 
       <div class="cols">
         {mode === 'battle' ? <Battle {...{ scene, prep, play, change, onAdd: () => setPanel('foe') }} /> : <Story {...{ scene, prep, play, change }} />}
@@ -207,8 +213,8 @@ function Table(p: Shared & { play: Play; now: number }) {
           {mode === 'battle' && <BattleHelp scene={scene} />}
           {mode === 'rest' && <RestHelp fear={fear} setFear={setFear} party={party.length} level={Math.max(1, ...party.map((m) => m.sheet.level))} />}
           {mode === 'battle' && scene.beats.length > 0 && <Beats {...{ scene, play, change }} />}
-          {scene.steer.length > 0 && <section><h2>How to steer</h2><ul>{scene.steer.map((x) => <li><Text text={x} /></li>)}</ul></section>}
-          {scene.trouble.length > 0 && <section><h2>Watch out</h2><dl class="trouble">{scene.trouble.map((x) => <div><dt>{x.if}</dt><dd><Text text={x.then} /></dd></div>)}</dl></section>}
+          {scene.steer.length > 0 && <section><h2>How to steer</h2><ul>{scene.steer.map((x) => <li><Text text={x} /><Mark about="How to steer" quote={x} /></li>)}</ul></section>}
+          {scene.trouble.length > 0 && <section><h2>Watch out</h2><dl class="trouble">{scene.trouble.map((x) => <div><dt>{x.if}</dt><dd><Text text={x.then} /></dd><Mark about="Watch out" quote={`${x.if}: ${x.then}`} /></div>)}</dl></section>}
           <People cast={prep.cast.filter((n) => scene.cast.includes(n.id))} />
           {mode === 'story' && !scene.cast.length && !scene.steer.length && !scene.trouble.length && <section><h2>If you’re not sure what’s next</h2><ul>{MOVES.slice(0, 4).map((x) => <li>{x}</li>)}</ul></section>}
         </div>
@@ -216,8 +222,8 @@ function Table(p: Shared & { play: Play; now: number }) {
       </div>
 
       <div class="onward">
-        <p>{scene.moveOn?.when && <><strong>Move on when</strong> {scene.moveOn.when} </>}{scene.moveOn?.say && <q>{scene.moveOn.say.replace(/^[“"]|[”"]$/g, '')}</q>}</p>
-        {next ? <button class="primary" onClick={() => open(next.id)}>Next: {next.title} <kbd>→</kbd></button> : <button class="primary" onClick={() => setPanel('end')}>End session</button>}
+        <p>{scene.moveOn?.when && <><strong>Move on when</strong> {scene.moveOn.when} </>}{scene.moveOn?.say && <q>{scene.moveOn.say.replace(/^[“"]|[”"]$/g, '')}</q>}<Mark about="Move on when" quote={[scene.moveOn?.when, scene.moveOn?.say].filter(Boolean).join(' / ')} /></p>
+        {next ? <button class="primary" onClick={() => open(next.id)}>Next: {next.title} <kbd>→</kbd></button> : reh ? <button class="primary" onClick={reh.onNotes}>{reh.state === 'back' ? 'See the new version' : 'That’s the end: see your notes'}</button> : <button class="primary" onClick={() => setPanel('end')}>End session</button>}
       </div>
     </div>
 
@@ -242,10 +248,11 @@ function Table(p: Shared & { play: Play; now: number }) {
     {panel === 'jot' && <Jot onClose={close} jots={play.jots} onSave={(text) => change((x) => ({ ...x, jots: [...x.jots, { at: new Date().toISOString(), scene: scene.id, text }] }))} onRemove={(j) => change((x) => ({ ...x, jots: x.jots.filter((y) => y.at !== j.at || y.text !== j.text) }))} />}
     {panel === 'rules' && <Rules onClose={close} />}
     {panel === 'here' && <Dialog title="Who’s here?" onClose={close}><Here c={c} party={p.party} away={play.away} onChange={(away) => change((x) => ({ ...x, away }))} /></Dialog>}
-    {panel === 'secret' && <Dialog title="The secret" wide onClose={close}><Prose text={prep.secret!} /></Dialog>}
+    {panel === 'secret' && <Dialog title="The secret" wide onClose={close}><Prose text={prep.secret!} /><Mark about="The secret" quote={prep.secret!} shared /></Dialog>}
     {panel === 'clues' && <Dialog title={`Clues: ${play.clues.length} of ${prep.clues.length} found`} wide onClose={close}><Clues list={prep.clues} found={play.clues} onFind={clue} where={(id) => scenes.find((x) => x.clues.includes(id))?.title} /></Dialog>}
     {panel === 'foe' && <AddFoe {...{ prep, scene, play, change, onClose: close }} />}
     {panel === 'end' && <End {...p} onClose={close} />}
+    {reh?.windows}
   </main>
 }
 
@@ -267,37 +274,37 @@ interface Working { scene: Scene; prep: Prep; play: Play; change: Shared['change
 
 function Beats({ scene, play, change }: Omit<Working, 'prep'>) {
   const done = play.done[scene.id] ?? []
-  return <section><h2>Beats</h2><ul class="ticks">{scene.beats.map((b) => <li><label class={done.includes(b) ? 'done' : ''}><input type="checkbox" checked={done.includes(b)} onChange={() => change((x) => ({ ...x, done: { ...x.done, [scene.id]: flip(x.done[scene.id] ?? [], b) } }))} /><Text text={b} /></label></li>)}</ul></section>
+  return <section><h2>Beats</h2><ul class="ticks">{scene.beats.map((b) => <li><label class={done.includes(b) ? 'done' : ''}><input type="checkbox" checked={done.includes(b)} onChange={() => change((x) => ({ ...x, done: { ...x.done, [scene.id]: flip(x.done[scene.id] ?? [], b) } }))} /><Text text={b} /></label><Mark about="Beats" quote={b} /></li>)}</ul></section>
 }
 
 function Story({ scene, prep, play, change }: Working) {
   const empty = !scene.read && !scene.beats.length && !scene.notes && !(scene.endings && prep.endings.length)
   return <div class="col">
-    {scene.read && <section class="aloud"><h2>Read aloud</h2><Prose text={scene.read} /></section>}
-    {scene.endings && prep.endings.length > 0 && <section><h2>How it ends</h2><ul class="ticks endings">{prep.endings.map((e) => <li><label><input type="radio" name="ending" checked={play.ending === e.when} onChange={() => change((x) => ({ ...x, ending: e.when }))} /><div><strong>{e.when}</strong>{(play.ending === e.when || !play.ending) && <Prose text={e.text} />}</div></label></li>)}</ul></section>}
+    {scene.read && <section class="aloud"><h2>Read aloud</h2><Prose text={scene.read} /><Mark about="Read aloud" quote={scene.read} /></section>}
+    {scene.endings && prep.endings.length > 0 && <section><h2>How it ends</h2><ul class="ticks endings">{prep.endings.map((e) => <li><label><input type="radio" name="ending" checked={play.ending === e.when} onChange={() => change((x) => ({ ...x, ending: e.when }))} /><div><strong>{e.when}</strong>{(play.ending === e.when || !play.ending) && <Prose text={e.text} />}</div></label><Mark about="Endings" quote={`${e.when}: ${e.text}`} shared /></li>)}</ul></section>}
     {scene.beats.length > 0 && <Beats {...{ scene, play, change }} />}
-    {scene.notes && <section><h2>Notes</h2><Prose text={scene.notes} /></section>}
+    {scene.notes && <section><h2>Notes</h2><Prose text={scene.notes} /><Mark about="Notes" quote={scene.notes} /></section>}
     {empty && <section><h2>Nothing written for this one</h2><p>Start by asking someone what their character is doing. The clock, the party and the help all still work, and “Jot” keeps anything you make up.</p></section>}
   </div>
 }
 
 function People({ cast }: { cast: Prep['cast'] }) {
-  return cast.length ? <section><h2>People</h2>{cast.map((n) => <details class="npc" open={cast.length < 3}><summary><strong>{n.name}</strong>{n.play && <span>{n.play}</span>}</summary>{n.who && <p>{n.who}</p>}{n.wants && <p><b>Wants:</b> {n.wants}</p>}{n.lines.length > 0 && <ul>{n.lines.map((l) => <li><q>{l.replace(/^[“"]|[”"]$/g, '')}</q></li>)}</ul>}</details>)}</section> : null
+  return cast.length ? <section><h2>People</h2>{cast.map((n) => <details class="npc" open={cast.length < 3}><summary><strong>{n.name}</strong>{n.play && <span>{n.play}</span>}<Mark about="People" quote={n.name} /></summary>{n.who && <p>{n.who}</p>}{n.wants && <p><b>Wants:</b> {n.wants}</p>}{n.lines.length > 0 && <ul>{n.lines.map((l) => <li><q>{l.replace(/^[“"]|[”"]$/g, '')}</q></li>)}</ul>}</details>)}</section> : null
 }
 
 function Side({ c, scene, prep, play, party, clue, had, spotlight }: { c: Campaign; scene: Scene; prep: Prep; play: Play; party: Member[]; clue: (id: string) => void; had: string[]; spotlight: (id: string) => void }) {
   const clues = prep.clues.filter((x) => scene.clues.includes(x.id))
   const hooks = scene.hooks.map((h) => ({ ...h, m: whoIs(party, h.who) })).filter((h) => !h.m || !play.away.includes(h.m.id))
   return <div class="col">
-    {scene.rolls.length > 0 && <section><h2>Rolls</h2><ul class="rolls">{scene.rolls.map((r) => <li><b>{[r.trait, r.difficulty].filter(Boolean).join(' ') || 'No roll'}</b><div>{r.what}{r.then && <p class="sub">→ {r.then}</p>}{r.fail && <p class="sub">If not: {r.fail}</p>}</div></li>)}</ul></section>}
+    {scene.rolls.length > 0 && <section><h2>Rolls</h2><ul class="rolls">{scene.rolls.map((r) => <li><b>{[r.trait, r.difficulty].filter(Boolean).join(' ') || 'No roll'}</b><div>{r.what}{r.then && <p class="sub">→ {r.then}</p>}{r.fail && <p class="sub">If not: {r.fail}</p>}</div><Mark about="Rolls" quote={[r.trait, r.difficulty, r.what].filter(Boolean).join(' ')} /></li>)}</ul></section>}
     {clues.length > 0 && <section><h2>Clues here</h2><Clues list={clues} found={play.clues} onFind={clue} /></section>}
-    {hooks.length > 0 && <section><h2>For someone</h2><ul class="hooks">{hooks.map((h) => <li class={h.m && had.includes(h.m.id) ? 'done' : ''}>{h.m && <button onClick={() => spotlight(h.m!.id)} title="Mark that they’ve had a moment"><Portrait photo={photoOf(c, h.m.id)} sheet={h.m.sheet} /></button>}<div><strong>{h.m ? callName(h.m.sheet.name) : h.who}</strong>{h.m?.sheet.player && <span class="sub"> ({h.m.sheet.player})</span>}<Text text={h.text} /></div></li>)}</ul></section>}
+    {hooks.length > 0 && <section><h2>For someone</h2><ul class="hooks">{hooks.map((h) => <li class={h.m && had.includes(h.m.id) ? 'done' : ''}>{h.m && <button onClick={() => spotlight(h.m!.id)} title="Mark that they’ve had a moment"><Portrait photo={photoOf(c, h.m.id)} sheet={h.m.sheet} /></button>}<div><strong>{h.m ? callName(h.m.sheet.name) : h.who}</strong>{h.m?.sheet.player && <span class="sub"> ({h.m.sheet.player})</span>}<Text text={h.text} /></div><Mark about="For someone" quote={`${h.who}: ${h.text}`} /></li>)}</ul></section>}
     {!scene.rolls.length && !clues.length && !hooks.length && <section><h2>Calling for a roll</h2><p>Pick a trait, then a Difficulty. <b>12</b> is a good guess.</p><dl class="uses">{TRAIT_USES.map(([t, u]) => <div><dt>{t}</dt><dd>{u}</dd></div>)}</dl></section>}
   </div>
 }
 
 function Clues({ list, found, onFind, where }: { list: Prep['clues']; found: string[]; onFind: (id: string) => void; where?: (id: string) => string | undefined }) {
-  return <ul class="ticks">{list.map((x) => <li><label class={found.includes(x.id) ? 'done' : ''}><input type="checkbox" checked={found.includes(x.id)} onChange={() => onFind(x.id)} /><div><Text text={x.text} />{x.find && <p class="sub">{x.find}</p>}{where?.(x.id) && <p class="sub">{where(x.id)}</p>}</div></label></li>)}</ul>
+  return <ul class="ticks">{list.map((x) => <li><label class={found.includes(x.id) ? 'done' : ''}><input type="checkbox" checked={found.includes(x.id)} onChange={() => onFind(x.id)} /><div><Text text={x.text} />{x.find && <p class="sub">{x.find}</p>}{where?.(x.id) && <p class="sub">{where(x.id)}</p>}</div></label><Mark about="Clues" quote={x.text} shared /></li>)}</ul>
 }
 
 /* ---- Battle ---- */
@@ -323,6 +330,7 @@ function Battle({ scene, prep, play, change, onAdd }: Working & { onAdd: () => v
               {!down && foe.major && foe.severe && <div class="damage" role="group" aria-label={`Damage to ${foe.name}${count > 1 ? ` ${i + 1}` : ''}`}><span>Damage</span><button onClick={() => hit(hpFor('minor'))}>1 to {foe.major - 1}</button><button onClick={() => hit(hpFor('major'))}>{foe.major} to {foe.severe - 1}</button><button onClick={() => hit(hpFor('severe'))}>{foe.severe} or more</button></div>}
             </div> })}
           {foe.features.length > 0 && <details open={all.length < 3}><summary>What it can do</summary><dl>{foe.features.map((f) => <div><dt>{f.name}</dt><dd>{f.text}</dd></div>)}</dl></details>}
+          {!extra && <Mark about="Foes" quote={foe.name} />}
         </article>
       })}
     </section>
@@ -331,7 +339,7 @@ function Battle({ scene, prep, play, change, onAdd }: Working & { onAdd: () => v
 
 function BattleHelp({ scene }: { scene: Scene }) {
   return <>
-    {(scene.win || scene.lose) && <section>{scene.win && <p><b>They win</b> if {scene.win}</p>}{scene.lose && <p><b>They lose:</b> {scene.lose}</p>}</section>}
+    {(scene.win || scene.lose) && <section>{scene.win && <p><b>They win</b> if {scene.win}<Mark about="They win if" quote={scene.win} /></p>}{scene.lose && <p><b>They lose:</b> {scene.lose}<Mark about="They lose" quote={scene.lose} /></p>}</section>}
     <section><h2>Your turn</h2>
       <p>There’s no turn order. You act when a player <b>fails</b> or rolls <b>with Fear</b>, or when you spend a Fear to cut in.</p>
       <ol><li>Pick one foe. It can move a little, then attack or use an action.</li><li>To attack, roll a <b>d20</b> and add its number. It hits if you reach the character’s <b>Hit on</b> number below.</li><li>Roll its damage. The line below <b>Hit on</b> says how many Hit Points that marks. Anything less marks 1. The player can mark an Armour Slot to take one off.</li><li>Spend a Fear for each extra foe. Then ask a player, by name, “What do you do?”</li></ol>

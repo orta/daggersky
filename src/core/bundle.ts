@@ -3,6 +3,7 @@
 import { chartRows, findProblems } from './history'
 import { cleanId, normalizeSheet, slugId, TRAITS, type Branch, type Campaign, type Note, type Photo, type Session, type Sheet } from './model'
 import { cleanPhoto } from './photo'
+import { normalizeReview, type Review } from './rehearsal'
 import { inOrder, normalizePlay, normalizePrep, normalizeScene, readScenes, sceneProblems, SCENES_FORMAT, type Play, type Prep, type Scene } from './scenes'
 import { find, looseKey, srd } from './srd'
 
@@ -12,7 +13,7 @@ export interface Bundle {
   format: typeof FORMAT
   campaign: { name: string; pitch: string }
   branches: Branch[]
-  sessions: (Omit<Session, 'party'> & { notes?: string; fear?: number; party: Session['party']; scenes?: Omit<Scene, 'session' | 'order'>[]; prep?: Omit<Prep, 'id'>; play?: Omit<Play, 'id'> })[]
+  sessions: (Omit<Session, 'party'> & { notes?: string; fear?: number; party: Session['party']; scenes?: Omit<Scene, 'session' | 'order'>[]; prep?: Omit<Prep, 'id'>; play?: Omit<Play, 'id'>; rehearsal?: Pick<Review, 'body' | 'remarks'> })[]
   /** The GM's notes on the campaign as a whole. */
   campaignNotes?: string
   characterNotes: Record<string, string>
@@ -23,7 +24,8 @@ export interface Bundle {
 function planOf(c: Campaign, id: string) {
   const bare = <T extends { id: string }>(x?: T) => { if (!x) return undefined; const { id: _, ...rest } = x; return rest }
   const scenes = inOrder(c.scenes, id).map(({ session: _s, order: _o, ...x }) => x)
-  return { scenes: scenes.length ? scenes : undefined, prep: bare(c.preps.find((x) => x.id === id)), play: bare(c.plays.find((x) => x.id === id)) }
+  const review = c.reviews.find((x) => x.id === id && x.remarks.length)
+  return { rehearsal: review && { body: review.body, remarks: review.remarks }, scenes: scenes.length ? scenes : undefined, prep: bare(c.preps.find((x) => x.id === id)), play: bare(c.plays.find((x) => x.id === id)) }
 }
 
 export function toBundle(c: Campaign): Bundle {
@@ -48,7 +50,7 @@ export function fromBundle(raw: any): Campaign {
   if (raw?.format !== FORMAT) throw new Error('This isn’t a campaign file.')
   const arr = (v: unknown) => (Array.isArray(v) ? v : [])
   const branches: Branch[] = arr(raw.branches).map((b) => ({ id: cleanId(b?.id), name: text(b?.name, 200) || 'Unnamed', kind: b?.kind === 'oneshot' ? 'oneshot' : 'main' }))
-  const notes: Note[] = [], scenes: Scene[] = [], preps: Prep[] = [], plays: Play[] = []
+  const notes: Note[] = [], scenes: Scene[] = [], preps: Prep[] = [], plays: Play[] = [], reviews: Review[] = []
   const sessions: Session[] = arr(raw.sessions).map((s) => {
     const id = cleanId(s?.id)
     const fear = Number.isInteger(s?.fear) ? Math.min(12, Math.max(0, s.fear)) : undefined
@@ -56,6 +58,7 @@ export function fromBundle(raw: any): Campaign {
     arr(s?.scenes).forEach((x, order) => scenes.push(normalizeScene(cleanId(x?.id, `${id}-scene-${order + 1}`), { ...x, session: id, order })))
     if (s?.prep) preps.push(normalizePrep(id, s.prep))
     if (s?.play) plays.push(normalizePlay(id, s.play))
+    if (s?.rehearsal) reviews.push(normalizeReview(id, s.rehearsal))
     return {
       id, branch: cleanId(s?.branch), parent: s?.parent ? cleanId(s.parent) : undefined, title: text(s?.title, 200) || 'Untitled',
       status: s?.status === 'played' ? 'played' : 'planned', playedOn: /^\d{4}-\d{2}-\d{2}$/.test(s?.playedOn) ? s.playedOn : undefined,
@@ -73,7 +76,7 @@ export function fromBundle(raw: any): Campaign {
   const photos: Photo[] = Object.entries(raw.photos ?? {}).flatMap(([id, v]) => { const image = cleanPhoto(v); return image ? [{ id: cleanId(id), image, shared: false }] : [] })
   const c: Campaign = {
     profile: { name: text(raw.campaign?.name, 200) || 'Untitled campaign', pitch: text(raw.campaign?.pitch, 4000), createdAt: new Date().toISOString() },
-    branches, sessions, notes, invites: [], photos, scenes, preps, plays,
+    branches, sessions, notes, invites: [], photos, scenes, preps, plays, reviews,
   }
   const problems = [...findProblems(c), ...sceneProblems(scenes, preps)]
   if (new Set(scenes.map((s) => s.id)).size !== scenes.length) problems.push('Two scenes have the same id.')
@@ -90,6 +93,7 @@ export type Change =
   | { kind: 'scene'; label: string; detail: string; value: Scene }
   | { kind: 'prep'; label: string; detail: string; value: Prep }
   | { kind: 'play'; label: string; detail: string; value: Play }
+  | { kind: 'review'; label: string; detail: string; value: Review }
   | { kind: 'photo'; label: string; detail: string; value: Photo }
 
 /** JSON with sorted keys, so two records compare equal whatever order they were written in. */
@@ -132,6 +136,7 @@ export function changesFrom(now: Campaign, next: Campaign): Change[] {
   for (const s of next.scenes) { const old = now.scenes.find((x) => x.id === s.id); if (!same(old, s)) out.push({ kind: 'scene', label: s.title, detail: `${old ? 'Scene changed' : 'New scene'} in ${titled(s.session)}`, value: s }) }
   for (const p of next.preps) { const old = now.preps.find((x) => x.id === p.id); if (!same(old, p)) out.push({ kind: 'prep', label: titled(p.id), detail: old ? 'Prep changed' : 'New prep', value: p }) }
   for (const p of next.plays) { const old = now.plays.find((x) => x.id === p.id); if (!same(old, p)) out.push({ kind: 'play', label: titled(p.id), detail: old ? 'Record of play changed' : 'Record of play', value: p }) }
+  for (const r of next.reviews) { const old = now.reviews.find((x) => x.id === r.id); if (!same(old && [old.body, old.remarks], [r.body, r.remarks])) out.push({ kind: 'review', label: titled(r.id), detail: old ? 'Rehearsal notes changed' : 'Rehearsal notes', value: { ...r, sentAt: old?.sentAt } }) }
   for (const p of next.photos) {
     const old = now.photos.find((x) => x.id === p.id)
     const name = [...next.sessions, ...now.sessions].flatMap((x) => x.party).find((e) => e.id === p.id && e.sheet)?.sheet?.name ?? p.id

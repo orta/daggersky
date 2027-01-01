@@ -26,6 +26,7 @@ One JSON document that holds a whole campaign. Export it from "Import or export"
       "fear": 3,                    // GM only, 0 to 12
       "scenes": [], "prep": {},       // GM only: the plan. See “Scenes”
       "play": {},                     // GM only: how it went at the table. Written by the site
+      "rehearsal": { "body": "", "remarks": [{ "id": "a1", "scene": "tavern", "about": "Read aloud", "quote": "…", "text": "Too long." }] },  // GM only, optional
       "party": [
         { "id": "violet", "sheet": { /* a complete sheet */ } },
         { "id": "mags", "left": true }
@@ -120,6 +121,7 @@ Only a scene's `title` is needed. Foes whose `type` starts with "Minion" are tra
 | `gm/scene/<id>` | A scene, as above, with the `session` it's in and its `order`, counted from 0 |
 | `gm/prep/<session id>` | What that session's scenes share |
 | `gm/play/<session id>` | The record of playing it, written by the site |
+| `gm/note/rehearsal.<session id>` | Notes left while rehearsing: `remarks`, each with `text`, the `scene`, what it's `about`, a `quote` and a `reply`, and a `body` that sums up the revision |
 | `gm/invite/<id>` | An invite |
 
 Photos of the characters aren't listed here, since they're long and not much use as text. Players can read everything under `party`. A session has the same fields as above, without `id`, `shared`, `notes` and `fear`: the path and the note file hold those.

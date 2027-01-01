@@ -14,14 +14,16 @@ import { CardFields, ExperienceFields, GearFields, NumberFields, PersonFields, S
 import { srd } from '../core/srd'
 import { PhotoButtons, Portrait } from './Photo'
 import { PlayView } from './Play'
+import { hasRevision, planOf } from '../core/rehearsal'
 import { inOrder } from '../core/scenes'
 import { putScenes, SceneList } from './Scenes'
+import { RehearseView } from './Rehearse'
 import { heritage, SheetView, Trackers } from './Sheet'
 import { useStore } from './useStore'
 
-interface Props { did: string; campaignKey: string; account: Account | null; session?: string; character?: string; /** Running the session, rather than reading it. */ play?: boolean; /** Which files to show, when editing the campaign directly. */ edit?: string }
+interface Props { did: string; campaignKey: string; account: Account | null; session?: string; character?: string; /** Running the session, rather than reading it. */ play?: boolean; /** Practising it, and leaving notes. */ rehearse?: boolean; /** Which files to show, when editing the campaign directly. */ edit?: string }
 
-export function CampaignPage({ did, campaignKey, account, session: sid, character, edit, play }: Props) {
+export function CampaignPage({ did, campaignKey, account, session: sid, character, edit, play, rehearse }: Props) {
   const store = useMemo(() => new CampaignStore(did === 'local' ? new LocalBackend(campaignKey) : new SpaceBackend(account!, did, campaignKey)), [])
   useStore(store)
   const [dialog, setDialog] = useState<'invite' | 'people' | 'file' | 'about' | ''>('')
@@ -51,6 +53,8 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
   const member = character && played ? partyAt(c.sessions, played.id).find((m) => m.id === character) : undefined
 
   if (play && gm && played?.id === sid) return <PlayView store={store} c={c} session={played!} home={campaignPath(did, campaignKey, played!.id)} place={`${did}/${campaignKey}`} />
+
+  if (rehearse && gm && played?.id === sid) return <RehearseView key={sid} store={store} c={c} session={played!} home={campaignPath(did, campaignKey, played!.id)} campaign={campaignPath(did, campaignKey)} />
 
   return (
     <main class="campaign">
@@ -105,6 +109,7 @@ function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore
   const party = partyAt(c.sessions, s.id).sort((a, b) => Number(b.sheet.playerDid === me && !!me) - Number(a.sheet.playerDid === me && !!me))
   const note = c.notes.find((n) => n.id === `session.${s.id}`) ?? { id: `session.${s.id}`, body: '' }
   const record = c.plays.find((p) => p.id === s.id), running = record && !record.endedAt
+  const review = c.reviews.find((r) => r.id === s.id)
   const next = childrenOf(c.sessions, s.id).find((x) => x.branch === s.branch)
   const set = (patch: Partial<Session>) => store.setSession({ ...s, ...patch })
   const open = (id: string) => go(campaignPath(base.did, base.campaignKey, id).slice(1))
@@ -125,7 +130,7 @@ function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore
           <button disabled={t.busy} onClick={() => t.run(() => store.share(s.id, !s.shared))}>{s.shared ? 'Hide from the party' : 'Share with the party'}</button>
         </div>
       </div>}
-      {gm && <div class="actions"><button class="primary play-button" onClick={() => go(`${campaignPath(base.did, base.campaignKey, s.id).slice(1)}/play`)}><svg viewBox="0 0 16 26" aria-hidden="true"><path d="M8 0l2.600 9.200L16 11l-5.400 1.800L8 26l-2.600-13.200L0 11l5.400-1.800z" /></svg>{running ? 'Carry on playing' : 'Play this session'}</button></div>}
+      {gm && <div class="actions"><button class="primary play-button" onClick={() => go(`${campaignPath(base.did, base.campaignKey, s.id).slice(1)}/play`)}><svg viewBox="0 0 16 26" aria-hidden="true"><path d="M8 0l2.600 9.200L16 11l-5.400 1.800L8 26l-2.600-13.200L0 11l5.400-1.800z" /></svg>{running ? 'Carry on playing' : 'Play this session'}</button><button onClick={() => go(`${campaignPath(base.did, base.campaignKey, s.id).slice(1)}/rehearse`)}>{review?.before ? (hasRevision(review, planOf(c, s.id)) ? 'See Claude’s new version' : 'Rehearse (notes are with Claude)') : review?.remarks.length ? `Rehearse (${review.remarks.length} ${review.remarks.length === 1 ? 'note' : 'notes'})` : 'Rehearse'}</button></div>}
       <Problem text={t.error} />
     </header>
 

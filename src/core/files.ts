@@ -31,8 +31,8 @@ function parsePath(path: string): Place {
   const kinds = KINDS[scope as Scope]
   if (!kinds || !kinds.includes(collection as Collection) || !id || rest.length)
     throw new Error(`There’s no such place. Paths look like ${Object.entries(KINDS).flatMap(([s, cs]) => cs.map((c) => `${s}/${c}/${c === 'campaign' ? 'self' : '<id>'}`)).join(', ')}.`)
-  const ok = collection === 'campaign' ? id === 'self' : collection === 'note' ? /^(campaign|(session|character)\.[A-Za-z0-9_-]{1,64})$/.test(id) : ID.test(id)
-  if (!ok) throw new Error(collection === 'note' ? 'Notes are called campaign, session.<id> or character.<id>.' : collection === 'campaign' ? 'The only campaign file is party/campaign/self.' : 'Ids are up to 64 letters, numbers, hyphens and underscores.')
+  const ok = collection === 'campaign' ? id === 'self' : collection === 'note' ? /^(campaign|(session|character|rehearsal)\.[A-Za-z0-9_-]{1,64})$/.test(id) : ID.test(id)
+  if (!ok) throw new Error(collection === 'note' ? 'Notes are called campaign, session.<id>, character.<id> or rehearsal.<session id>.' : collection === 'campaign' ? 'The only campaign file is party/campaign/self.' : 'Ids are up to 64 letters, numbers, hyphens and underscores.')
   return { scope: scope as Scope, collection: collection as Collection, id }
 }
 
@@ -46,7 +46,7 @@ function readBack({ scope, collection, id }: Place, value: any): any {
   if (collection === 'campaign') return c.profile
   if (collection === 'branch') return { ...c.branches[0], order: Number.isInteger(value.order) ? value.order : undefined }
   if (collection === 'session') return c.sessions[0]
-  return { note: c.notes, scene: c.scenes, prep: c.preps, play: c.plays, invite: c.invites }[collection as 'note']?.[0]
+  return { note: id.startsWith('rehearsal.') ? c.reviews : c.notes, scene: c.scenes, prep: c.preps, play: c.plays, invite: c.invites }[collection as 'note']?.[0]
 }
 
 /** Everything in a file that would be lost or altered when it's read. */
@@ -96,7 +96,7 @@ function campaignProblems(files: Files): string[] {
   for (const n of all.notes) if (n.id.startsWith('session.') && !all.sessions.some((s) => s.id === n.id.slice(8))) out.push(`gm/note/${n.id} is for a session that doesn’t exist.`)
   const known = (id: string) => all.sessions.some((s) => s.id === id)
   for (const s of all.scenes) if (!known(s.session)) out.push(`gm/scene/${s.id} is for a session that doesn’t exist (“${s.session}”).`)
-  for (const [kind, recs] of [['prep', all.preps], ['play', all.plays]] as const) for (const r of recs) if (!known(r.id)) out.push(`gm/${kind}/${r.id} is for a session that doesn’t exist. Its id should be the session’s.`)
+  for (const [kind, recs] of [['prep', all.preps], ['play', all.plays], ['note/rehearsal', all.reviews]] as const) for (const r of recs) if (!known(r.id)) out.push(`gm/${kind}${kind.includes('/') ? '.' : '/'}${r.id} is for a session that doesn’t exist. Its id should be the session’s.`)
   return [...new Set([...out, ...sceneProblems(all.scenes, all.preps)])]
 }
 
@@ -114,7 +114,7 @@ export class CampaignFiles {
     const { party, gm = [] } = await this.backend.load()
     const out: Files = {}
     for (const [scope, recs] of [['party', party], ['gm', gm]] as const)
-      for (const c of KINDS[scope]) for (const r of recs.filter((x) => x.collection === c).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      for (const c of KINDS[scope]) for (const r of recs.filter((x) => x.collection === c && !(c === 'note' && x.id.startsWith('before.'))).sort((a, b) => (a.id < b.id ? -1 : 1))) {
         const { $type: _, ...value } = r.value ?? {}
         out[`${scope}/${c}/${r.id}`] = value
       }
@@ -129,7 +129,7 @@ export class CampaignFiles {
       const [, kind, id] = path.split('/')
       const about = kind === 'campaign' ? 'Name and pitch' : kind === 'branch' ? `Branch: ${v.name}` : kind === 'invite' ? `Invite: ${v.label || 'unnamed'}`
         : kind === 'scene' ? `Scene ${(v.order ?? 0) + 1} of ${title(v.session)}: ${v.title}` : kind === 'prep' ? `What the scenes of ${title(id)} share` : kind === 'play' ? `How ${title(id)} went at the table`
-        : kind === 'session' ? `Session: ${v.title}` : id === 'campaign' ? 'GM notes on the whole campaign' : id.startsWith('session.') ? `GM notes on ${title(id.slice(8))}` : `GM notes on the character ${id.slice(10)}`
+        : kind === 'session' ? `Session: ${v.title}` : id === 'campaign' ? 'GM notes on the whole campaign' : id.startsWith('session.') ? `GM notes on ${title(id.slice(8))}` : id.startsWith('rehearsal.') ? `Notes from rehearsing ${title(id.slice(10))}` : `GM notes on the character ${id.slice(10)}`
       return { path, about }
     })
   }
