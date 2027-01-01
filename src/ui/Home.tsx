@@ -20,7 +20,7 @@ export function SignIn() {
 }
 
 const fresh = (name: string, pitch: string): Campaign => ({
-  profile: { name, pitch, createdAt: new Date().toISOString() }, notes: [], invites: [],
+  profile: { name, pitch, createdAt: new Date().toISOString() }, notes: [], invites: [], photos: [],
   branches: [{ id: 'main', name: 'Main story', kind: 'main' }],
   sessions: [{ id: 'session-0', branch: 'main', title: 'Session zero', status: 'planned', summary: '', party: [], shared: true }],
 })

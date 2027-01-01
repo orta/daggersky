@@ -1,7 +1,8 @@
 // The campaign file: everything in one readable JSON document. It's how campaigns get in
 // and out, and how an agent makes changes. The format is described in docs/campaign-file.md.
 import { chartRows, findProblems } from './history'
-import { cleanId, normalizeSheet, slugId, TRAITS, type Branch, type Campaign, type Note, type Session, type Sheet } from './model'
+import { cleanId, normalizeSheet, slugId, TRAITS, type Branch, type Campaign, type Note, type Photo, type Session, type Sheet } from './model'
+import { cleanPhoto } from './photo'
 import { find, looseKey, srd } from './srd'
 
 export const FORMAT = 'daggersky.campaign/1'
@@ -12,6 +13,8 @@ export interface Bundle {
   branches: Branch[]
   sessions: (Omit<Session, 'party'> & { notes?: string; fear?: number; party: Session['party'] })[]
   characterNotes: Record<string, string>
+  /** Character id to a small JPEG, as a data: URL. */
+  photos?: Record<string, string>
 }
 
 export function toBundle(c: Campaign): Bundle {
@@ -25,6 +28,7 @@ export function toBundle(c: Campaign): Bundle {
       summary: s.summary, notes: note(`session.${s.id}`)?.body || undefined, fear: note(`session.${s.id}`)?.fear, party: s.party,
     })),
     characterNotes: Object.fromEntries(c.notes.filter((n) => n.id.startsWith('character.') && n.body).map((n) => [n.id.slice(10), n.body])),
+    photos: c.photos.length ? Object.fromEntries(c.photos.map((p) => [p.id, p.image])) : undefined,
   }
 }
 
@@ -52,9 +56,10 @@ export function fromBundle(raw: any): Campaign {
     }
   })
   for (const [id, body] of Object.entries(raw.characterNotes ?? {})) if (typeof body === 'string' && body) notes.push({ id: `character.${cleanId(id)}`, body: text(body) })
+  const photos: Photo[] = Object.entries(raw.photos ?? {}).flatMap(([id, v]) => { const image = cleanPhoto(v); return image ? [{ id: cleanId(id), image, shared: false }] : [] })
   const c: Campaign = {
     profile: { name: text(raw.campaign?.name, 200) || 'Untitled campaign', pitch: text(raw.campaign?.pitch, 4000), createdAt: new Date().toISOString() },
-    branches, sessions, notes, invites: [],
+    branches, sessions, notes, invites: [], photos,
   }
   const problems = findProblems(c)
   if (!sessions.length) problems.push('There are no sessions in it.')
@@ -67,6 +72,7 @@ export type Change =
   | { kind: 'branch'; label: string; detail: string; value: Branch }
   | { kind: 'session'; label: string; detail: string; value: Session }
   | { kind: 'note'; label: string; detail: string; value: Note }
+  | { kind: 'photo'; label: string; detail: string; value: Photo }
 
 /** JSON with sorted keys, so two records compare equal whatever order they were written in. */
 export const canon = (v: unknown): string =>
@@ -103,6 +109,11 @@ export function changesFrom(now: Campaign, next: Campaign): Change[] {
     const name = type === 'session' ? next.sessions.find((s) => s.id === id)?.title
       : next.sessions.flatMap((s) => s.party).find((e) => e.id === id)?.sheet?.name
     out.push({ kind: 'note', label: name ?? id, detail: old ? 'GM notes changed' : 'GM notes added', value: n })
+  }
+  for (const p of next.photos) {
+    const old = now.photos.find((x) => x.id === p.id)
+    const name = [...next.sessions, ...now.sessions].flatMap((x) => x.party).find((e) => e.id === p.id && e.sheet)?.sheet?.name ?? p.id
+    if (old?.image !== p.image) out.push({ kind: 'photo', label: name, detail: old ? 'A different photo' : 'A new photo', value: p })
   }
   return out
 }

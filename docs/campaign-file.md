@@ -30,7 +30,8 @@ One JSON document that holds a whole campaign. Export it from "Import or export"
       ]
     }
   ],
-  "characterNotes": { "violet": "GM only." }
+  "characterNotes": { "violet": "GM only." },
+  "photos": { "violet": "data:image/jpeg;base64,…" }  // optional, 192 pixels square. Leave out to keep the ones there
 }
 ```
 
@@ -79,7 +80,7 @@ Background and connections are visible to the whole party once the session is sh
 | `gm/note/session.<id>`, `gm/note/character.<id>` | GM notes, and the GM's Fear |
 | `gm/invite/<id>` | An invite |
 
-Players can read everything under `party`. A session has the same fields as above, without `id`, `shared`, `notes` and `fear`: the path and the note file hold those.
+Photos of the characters aren't listed here, since they're long and not much use as text. Players can read everything under `party`. A session has the same fields as above, without `id`, `shared`, `notes` and `fear`: the path and the note file hold those.
 
 Changes are an object of paths and contents. Files left out aren't touched, and `null` deletes one. This shares a hidden session:
 

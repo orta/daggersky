@@ -125,6 +125,13 @@ pre.json { margin: 0; padding: .9rem; max-height: 60vh; overflow: auto; white-sp
 .members { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0 2.2rem; }
 .members li { display: grid; align-content: start; padding: .9rem 0 1rem; border-top: 1.5px solid var(--line); }
 .members a { font-size: 1.3rem; } .members .sub { margin-bottom: .5rem; }
+.portrait { flex: none; display: grid; place-items: center; width: 4rem; aspect-ratio: 1; border-radius: 4px; background: var(--night); overflow: hidden; } .portrait.large { width: 7.5rem; }
+.portrait img { width: 100%; height: 100%; object-fit: cover; } .portrait svg { width: 78%; overflow: visible; } .portrait polyline { fill: none; stroke: #7f93c9; stroke-width: 1.6; } .portrait circle { fill: var(--moon); } .portrait path { fill: var(--hope); }
+.member-head { display: flex; gap: .8rem; align-items: center; margin-bottom: .6rem; } .member-head > div { display: grid; min-width: 0; overflow-wrap: anywhere; } .members .member-head .sub { margin: 0; } .member-head a { line-height: 1.2; }
+.character-head { display: flex; gap: 1.2rem; align-items: start; } .character-head > div { flex: 1; min-width: 0; display: grid; gap: .4rem; }
+.photos { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; } .photos li { display: flex; gap: .9rem; align-items: center; } .photos .portrait.large { width: 5.5rem; } .photos strong { font-size: 1.15rem; }
+.crop { width: min(100%, 20rem); aspect-ratio: 1; justify-self: center; border-radius: 4px; cursor: grab; touch-action: none; } .crop:active { cursor: grabbing; }
+input[type=range] { padding: 0 !important; accent-color: var(--blue); }
 .trackers { display: grid; gap: .1rem; }
 .slots { display: grid; grid-template-columns: 6rem auto 1fr; gap: .5rem; align-items: center; font-size: 1rem; }
 .slots-row { display: flex; flex-wrap: wrap; } .slots-count { color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -229,6 +236,7 @@ dialog::backdrop { background: #0a1228b3; }
   .sky-about { padding: .7rem .8rem .8rem; } .sky-about > p { line-height: 1.4; } .sky-about dl div:last-child { grid-column: 1 / -1; }
   .sky-grid { gap: .45rem; } .sky-grid label { padding: .45rem .2rem .6rem; } .sky-grid label svg { width: 4.3rem; margin-bottom: .2rem; } .sky-grid label strong { font-size: min(1.25rem, 5vw); } .sky-grid label span { font-size: .9rem; line-height: 1.15; }
   .loadout button strong { font-size: min(1.2rem, 4.7vw); } .loadout button span, .loadout small { font-size: .9rem; } .loadout dl { grid-template-columns: 1fr 1fr; padding: .7rem .8rem .8rem; }
+  .portrait.large { width: 5.5rem; } .character-head { gap: .9rem; }
   .traits { grid-template-columns: repeat(3, 1fr); } .onward .danger { margin-left: 0; }
 }
 @media (prefers-reduced-motion: no-preference) { .express input::before { transition: left .15s; } .slot::before { transition: background .12s; } }

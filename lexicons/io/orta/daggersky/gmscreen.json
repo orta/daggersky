@@ -12,7 +12,7 @@
         "io.orta.daggersky.session",
         "io.orta.daggersky.note",
         "io.orta.daggersky.invite",
-        "io.orta.daggersky.seat"
+        "io.orta.daggersky.photo", "io.orta.daggersky.seat"
       ]
     }
   }

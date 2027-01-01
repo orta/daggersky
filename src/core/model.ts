@@ -64,6 +64,8 @@ export interface Session {
 
 export interface Note { id: string; body: string; fear?: number }
 export interface Invite { id: string; label: string; createdAt: string; usedAt?: string; usedFor?: string }
+/** A character's picture. One for the whole campaign, so sessions don't each carry a copy. */
+export interface Photo { id: string; image: string; /** True: stored where the party can see it. */ shared: boolean }
 export interface Profile { name: string; pitch: string; createdAt: string }
 
 export interface Campaign {
@@ -74,6 +76,7 @@ export interface Campaign {
   notes: Note[]
   /** GM only. */
   invites: Invite[]
+  photos: Photo[]
 }
 
 export const emptyMarks = (): Marks => ({ hp: 0, stress: 0, armor: 0, hope: 2, handfuls: 1, bags: 0, chests: 0 })

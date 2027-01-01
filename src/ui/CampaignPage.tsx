@@ -12,6 +12,7 @@ import { Chart } from './Chart'
 import { EditCampaign } from './EditCampaign'
 import { CardFields, ExperienceFields, GearFields, NumberFields, PersonFields, StoryFields, TraitFields } from './fields'
 import { srd } from '../core/srd'
+import { PhotoButtons, Portrait } from './Photo'
 import { heritage, SheetView, Trackers } from './Sheet'
 import { useStore } from './useStore'
 
@@ -73,6 +74,8 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
   )
 }
 
+const photoOf = (c: Campaign, id: string) => c.photos.find((p) => p.id === id)?.image
+
 /* ---- One session ---- */
 
 function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore; c: Campaign; session: Session; me?: string; base: { did: string; campaignKey: string } }) {
@@ -124,8 +127,10 @@ function SessionPanel({ store, c, session: s, me, base }: { store: CampaignStore
       {party.length === 0 && <p class="hint">{gm ? 'No one here yet. Invite a player, import their sheets, or add someone yourself.' : 'No characters have been added yet.'}</p>}
       <ul class="members">{party.map((m) => (
         <li>
-          <a href={campaignPath(base.did, base.campaignKey, s.id, m.id)}><strong>{m.sheet.name}</strong></a>
-          <span class="sub">{heritage(m.sheet)}{m.sheet.player && <>{heritage(m.sheet) && ', '}played by {m.sheet.playerDid === me && me ? 'you' : m.sheet.player}</>}</span>
+          <div class="member-head"><Portrait photo={photoOf(c, m.id)} sheet={m.sheet} /><div>
+            <a href={campaignPath(base.did, base.campaignKey, s.id, m.id)}><strong>{m.sheet.name}</strong></a>
+            <span class="sub">{heritage(m.sheet)}{m.sheet.player && <>{heritage(m.sheet) && ', '}played by {m.sheet.playerDid === me && me ? 'you' : m.sheet.player}</>}</span>
+          </div></div>
           <Trackers sheet={m.sheet} onChange={gm ? (sheet) => store.setSession(withSheet(s, m.id, sheet)) : undefined} />
         </li>
       ))}</ul>
@@ -188,6 +193,9 @@ function AddDialog({ store, c, session, onClose }: { store: CampaignStore; c: Ca
 function CharacterPanel({ store, c, session, member, back }: { store: CampaignStore; c: Campaign; session: Session; member: Member; back: string }) {
   const gm = store.role === 'gm'
   const [draft, setDraft] = useState<Sheet>()
+  // While editing, a new photo waits for Save like everything else. Null means take it away.
+  const [newPhoto, setNewPhoto] = useState<string | null>()
+  const photo = photoOf(c, member.id)
   const note = c.notes.find((n) => n.id === `character.${member.id}`) ?? { id: `character.${member.id}`, body: '' }
   const from = c.sessions.find((s) => s.id === member.changedIn)
   const set = (patch: Partial<Sheet>) => setDraft((d) => ({ ...d!, ...patch }))
@@ -199,6 +207,7 @@ function CharacterPanel({ store, c, session, member, back }: { store: CampaignSt
   if (draft) return <>
     <h2>Editing {member.sheet.name}</h2>
     <p class="hint">Changes are recorded in “{session.title}”, so earlier sessions keep the sheet they had.{later && ' Later sessions that have their own version of this sheet won’t change.'}</p>
+    <div class="character-head"><Portrait photo={newPhoto === null ? undefined : newPhoto ?? photo} sheet={draft} large /><div><strong>Photo</strong><p class="hint">One for the whole campaign, so it shows in earlier sessions too.</p><PhotoButtons name={draft.name || 'this character'} photo={newPhoto === null ? undefined : newPhoto ?? photo} onChange={(image) => setNewPhoto(image ?? null)} /></div></div>
     <PersonFields sheet={draft} set={set} />
     <fieldset class="group"><legend>Class and heritage</legend><div class="grid2">
       <Select label="Class" value={draft.class} blank="None" options={srd.classes.map((x) => x.name)} onChange={(v) => set({ class: v || undefined, subclass: undefined })} />
@@ -213,14 +222,20 @@ function CharacterPanel({ store, c, session, member, back }: { store: CampaignSt
     <ExperienceFields sheet={draft} set={set} />
     <StoryFields sheet={draft} set={set} />
     <CardFields sheet={draft} set={set} />
-    <div class="actions sticky"><button onClick={() => setDraft(undefined)}>Discard changes</button><button class="primary" onClick={() => { save(normalizeSheet({ ...draft, playerDid: member.sheet.playerDid }), 0); setDraft(undefined) }}>Save {draft.name || 'character'}</button></div>
+    <div class="actions sticky"><button onClick={() => { setDraft(undefined); setNewPhoto(undefined) }}>Discard changes</button><button class="primary" onClick={() => { save(normalizeSheet({ ...draft, playerDid: member.sheet.playerDid }), 0); if (newPhoto !== undefined) store.setPhoto(member.id, newPhoto ?? undefined); setDraft(undefined); setNewPhoto(undefined) }}>Save {draft.name || 'character'}</button></div>
   </>
 
   return <>
     <p><a href={back}>Back to {session.title}</a></p>
-    <div class="section-head"><h2>{member.sheet.name}</h2>{gm && <button onClick={() => setDraft(member.sheet)}>Edit sheet</button>}</div>
-    {member.sheet.concept && <p class="lede">{member.sheet.concept}</p>}
-    <p class="hint">{member.sheet.player && `Played by ${member.sheet.player}. `}{from && from.id !== session.id ? `Unchanged since “${from.title}”.` : `Last changed in “${session.title}”.`}</p>
+    <div class="character-head">
+      <Portrait photo={photo} sheet={member.sheet} large />
+      <div>
+        <div class="section-head"><h2>{member.sheet.name}</h2>{gm && <button onClick={() => setDraft(member.sheet)}>Edit sheet</button>}</div>
+        {member.sheet.concept && <p class="lede">{member.sheet.concept}</p>}
+        <p class="hint">{member.sheet.player && `Played by ${member.sheet.player}. `}{from && from.id !== session.id ? `Unchanged since “${from.title}”.` : `Last changed in “${session.title}”.`}</p>
+        {gm && <PhotoButtons name={member.sheet.name} photo={photo} onChange={(image) => store.setPhoto(member.id, image)} />}
+      </div>
+    </div>
     {store.role !== 'player' && <section class="gmnotes"><div class="section-head"><h3>GM notes</h3><p>Never shown to players</p></div>{gm ? <Field label={`Notes on ${member.sheet.name}`} rows={3} value={note.body} onInput={(body) => store.setNote({ ...note, body })} /> : <Prose text={note.body} />}</section>}
     <SheetView sheet={member.sheet} showGaps={gm} onChange={gm ? (s) => save(s) : undefined} />
     {gm && <section class="onward">
@@ -355,7 +370,7 @@ function FileDialog({ store, c, session, onClose }: { store: CampaignStore; c: C
       <p>The file holds everything, <strong>including your GM notes and hidden sessions</strong>, so don’t send it to players.</p>
       <div class="actions">
         <button onClick={() => saveFile(`${c.profile.name}.campaign.json`, json())}>Save campaign file</button>
-        <CopyButton text={() => agentBrief(json())} label="Copy for an AI assistant" />
+        <CopyButton text={() => agentBrief(JSON.stringify({ ...toBundle(c), photos: undefined }, null, 2))} label="Copy for an AI assistant" />
       </div>
       <p class="hint">The second button copies the campaign with instructions for editing it. Paste it into a chat, ask for what you want, then paste the answer above.</p>
     </section>

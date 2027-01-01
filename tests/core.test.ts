@@ -13,6 +13,7 @@ import { describeShape } from '../src/ui/TraitShape'
 import { expressPicks, give, takeBack } from '../src/core/express'
 import { BOTH, STORY } from '../src/data/card-uses'
 import { GEAR } from '../src/data/gear-constellations'
+import { cleanPhoto, cropSquare } from '../src/core/photo'
 import { EVENTS, QUOTES } from '../src/data/experiences'
 import { EPITHETS, FIRST, suggestNames, SURNAMES } from '../src/data/names'
 
@@ -20,7 +21,7 @@ const sheet = (name: string, over: Partial<Sheet> = {}): Sheet => ({ ...emptyShe
 const session = (id: string, branch: string, parent?: string, over: Partial<Session> = {}): Session =>
   ({ id, branch, parent, title: id, status: 'played', summary: '', party: [], shared: true, ...over })
 const campaign = (): Campaign => ({
-  profile: { name: 'Test', pitch: '', createdAt: '' }, notes: [], invites: [],
+  profile: { name: 'Test', pitch: '', createdAt: '' }, notes: [], invites: [], photos: [],
   branches: [{ id: 'main', name: 'Main', kind: 'main' }, { id: 'xmas', name: 'Xmas', kind: 'oneshot' }],
   sessions: [
     session('s0', 'main', undefined, { party: [{ id: 'violet', sheet: sheet('Violet') }, { id: 'mags', sheet: sheet('Mags') }] }),
@@ -278,6 +279,39 @@ describe('store', () => {
     m.fail = false; st.retry(); await st.flush()
     expect(st.save).toBe('saved')
     expect(m.data.get('party/session/s1')!.value.summary).toBe('kept')
+  })
+})
+
+describe('photos', () => {
+  const image = 'data:image/jpeg;base64,/9j/4AAQ', other = 'data:image/jpeg;base64,/9j/4BBB'
+  const open = async () => { const m = new Memory(), c = campaign(); c.sessions = c.sessions.map((s) => ({ ...s, shared: false })); await createCampaign(m, c); const s = new CampaignStore(m); await s.load(); return { m, s } }
+  const id = campaign().sessions[0].party[0].id
+  it('stay hidden until their character has been shared, and go back if that is undone', async () => {
+    const { m, s } = await open(), first = s.campaign!.sessions.find((x) => !x.parent)!
+    s.setPhoto(id, image); await s.flush()
+    expect(m.data.has(`gm/photo/${id}`)).toBe(true); expect(m.data.has(`party/photo/${id}`)).toBe(false)
+    s.share(first.id, true); await s.flush(); await s.flush()
+    expect(m.data.has(`party/photo/${id}`)).toBe(true); expect(m.data.has(`gm/photo/${id}`)).toBe(false)
+    s.share(first.id, false); await s.flush(); await s.flush()
+    expect(m.data.has(`party/photo/${id}`)).toBe(false); expect(m.data.has(`gm/photo/${id}`)).toBe(true)
+    await s.load(); expect(s.campaign!.photos).toEqual([{ id, image, shared: false }])
+    s.setPhoto(id); await s.flush(); expect([...m.data.keys()].filter((k) => k.includes('photo'))).toEqual([])
+  })
+  it('are in the campaign file, but not in the raw files or the sheets', async () => {
+    const { m, s } = await open(); s.setPhoto(id, image); await s.flush()
+    const c = fromBundle(JSON.parse(JSON.stringify(toBundle(s.campaign!))))
+    expect(c.photos).toEqual([{ id, image, shared: false }]); expect(changesFrom(s.campaign!, c)).toEqual([])
+    expect(changesFrom(s.campaign!, { ...c, photos: [{ id, image: other, shared: false }] }).map((x) => x.kind)).toEqual(['photo'])
+    expect(JSON.stringify(await new CampaignFiles(s).read())).not.toContain('image/jpeg')
+    const copy = new Memory(); await createCampaign(copy, c); expect(copy.data.has(`gm/photo/${id}`)).toBe(true); expect(m.data.size).toBeGreaterThan(0)
+  })
+  it('only ever hold a small JPEG', () => {
+    expect(cleanPhoto(image)).toBe(image)
+    for (const bad of ['https://example.com/a.jpg', 'data:image/svg+xml;base64,AAAA', 'data:image/jpeg;base64,AA"onload=', `data:image/jpeg;base64,${'A'.repeat(70_000)}`, 5, null]) expect(cleanPhoto(bad)).toBeUndefined()
+  })
+  it('crop to a square that stays inside the picture', () => {
+    expect(cropSquare(400, 200, { x: 0.5, y: 0.5, zoom: 1 })).toEqual({ side: 200, left: 100, top: 0 })
+    expect(cropSquare(400, 200, { x: 0, y: 1, zoom: 2 })).toEqual({ side: 100, left: 0, top: 100 })
   })
 })
 

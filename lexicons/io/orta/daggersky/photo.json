@@ -1,0 +1,18 @@
+{
+  "lexicon": 1,
+  "id": "io.orta.daggersky.photo",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A small square photo of a character. Keyed by the character's id. In the party space once a shared session includes them.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["image"],
+        "properties": {
+          "image": { "type": "string", "maxLength": 60000, "description": "A JPEG, as a data: URL." }
+        }
+      }
+    }
+  }
+}

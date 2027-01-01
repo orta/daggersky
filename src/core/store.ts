@@ -2,7 +2,8 @@ import type { Collection } from '../config'
 import type { Backend, Rec, Scope } from './backend'
 import type { Change } from './bundle'
 import { shareProblem } from './history'
-import { normalizeSheet, type Branch, type Campaign, type Invite, type Note, type Profile, type Session } from './model'
+import { cleanPhoto } from './photo'
+import { normalizeSheet, type Branch, type Campaign, type Invite, type Note, type Photo, type Profile, type Session } from './model'
 
 /** Turns stored records back into a campaign, ignoring anything malformed. */
 export function assemble(party: Rec[], gm: Rec[] = []): Campaign {
@@ -27,6 +28,7 @@ export function assemble(party: Rec[], gm: Rec[] = []): Campaign {
     })),
     notes: pick(gm, 'note').map((r) => ({ id: r.id, body: String(r.value.body ?? ''), fear: Number.isInteger(r.value.fear) ? r.value.fear : undefined })),
     invites: pick(gm, 'invite').map((r) => ({ id: r.id, label: String(r.value.label ?? ''), createdAt: String(r.value.createdAt ?? ''), usedAt: r.value.usedAt, usedFor: r.value.usedFor })),
+    photos: merged<Photo>('photo', (r, shared) => ({ id: r.id, image: cleanPhoto(r.value.image) ?? '', shared })).filter((p) => p.image),
   }
 }
 
@@ -111,6 +113,23 @@ export class CampaignStore {
     if (!s) return
     const { id: _, shared, ...value } = s
     await this.put(shared ? 'party' : 'gm', 'session', id, value)
+    await this.placePhotos()
+  }
+  /** A photo is visible to the party once its character is in a shared session. */
+  private met = (id: string) => this.campaign!.sessions.some((s) => s.shared && s.party.some((e) => e.id === id && !e.left))
+  private async writePhoto(id: string) {
+    const p = this.campaign!.photos.find((x) => x.id === id), shared = this.met(id)
+    if (p) {
+      await this.put(shared ? 'party' : 'gm', 'photo', id, { image: p.image })
+      this.update((c) => ({ ...c, photos: c.photos.map((x) => (x.id === id ? { ...x, shared } : x)) }))
+    }
+    for (const scope of p ? [shared ? 'gm' : 'party'] as const : ['party', 'gm'] as const) await this.backend.remove(scope, 'photo', id)
+  }
+  private async placePhotos() { for (const p of this.campaign!.photos) if (p.shared !== this.met(p.id)) await this.writePhoto(p.id) }
+  /** Leave out the image to take the photo away. */
+  setPhoto(id: string, image?: string) {
+    this.update((c) => ({ ...c, photos: [...c.photos.filter((x) => x.id !== id), ...(image ? [{ id, image, shared: this.met(id) }] : [])] }))
+    this.queue(`photo/${id}`, () => this.writePhoto(id))
   }
 
   setBranch(b: Branch) {
@@ -152,6 +171,7 @@ export class CampaignStore {
         if (lastOnBranch) await this.backend.remove(scope, 'branch', s.branch)
       }
       await this.backend.remove('gm', 'note', `session.${id}`)
+      await this.placePhotos()
     })
   }
   setNote(n: Note) {
@@ -175,6 +195,7 @@ export class CampaignStore {
     for (const c of changes) {
       if (c.kind === 'profile' && profile) this.setProfile({ ...this.campaign!.profile, name: profile.name, pitch: profile.pitch })
       if (c.kind === 'note') this.setNote(c.value)
+      if (c.kind === 'photo') this.setPhoto(c.value.id, c.value.image)
       if (c.kind === 'session') { this.ensure(c.value); this.move(c.value, c.value.shared) }
     }
   }
@@ -185,11 +206,12 @@ export class CampaignStore {
 export async function createCampaign(backend: Backend, c: Campaign) {
   await backend.put('party', 'campaign', 'self', c.profile)
   const store = new CampaignStore(backend)
-  store.campaign = { ...c, branches: [], sessions: [], notes: [], invites: [] }
+  store.campaign = { ...c, branches: [], sessions: [], notes: [], invites: [], photos: [] }
   store.apply([
     ...c.branches.map((value) => ({ kind: 'branch' as const, label: '', detail: '', value })),
     ...c.sessions.map((value) => ({ kind: 'session' as const, label: '', detail: '', value })),
     ...c.notes.map((value) => ({ kind: 'note' as const, label: '', detail: '', value })),
+    ...c.photos.map((value) => ({ kind: 'photo' as const, label: '', detail: '', value })),
   ])
   await store.flush()
   if (store.save === 'failed') throw new Error(store.saveError)
@@ -200,6 +222,7 @@ export function describeError(e: unknown): string {
   if (code === 'SpaceNotFound') return 'This campaign doesn’t exist, or the GM hasn’t added your account to it yet.'
   if (code === 'SpaceDeleted') return 'The GM has deleted this campaign.'
   if (code === 'MethodNotImplemented' || /not implemented|XRPCNotSupported/i.test(code + msg)) return 'Your account’s server doesn’t support atproto spaces yet. Ask whoever runs it to update, or keep the campaign on this device for now.'
+  if (/scope/i.test(code + msg)) return 'You signed in before Daggersky needed this permission. Sign out, sign in again, then try once more.'
   if (code === 'RateLimitExceeded') return 'Your account’s server is asking us to slow down. Wait a few minutes and try again.'
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Couldn’t reach the server. Check your connection and try again.'
   return msg

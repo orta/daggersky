@@ -3,6 +3,7 @@ import { CampaignFiles, type Files } from '../core/files'
 import { describeError, type CampaignStore } from '../core/store'
 import { siteLink } from './App'
 import { CopyButton, Field, Problem } from './bits'
+import { PhotoButtons, Portrait } from './Photo'
 
 const RULES = [
   'Changes are an object of paths and contents, like { "party/session/session-1": { … } }. Files you leave out aren’t touched. null deletes a file.',
@@ -61,6 +62,7 @@ export function EditCampaign({ store, path, back }: { store: CampaignStore; path
     setBusy(true); setAnswer('')
     try { const done = await files.write(draft); setDraft(''); setAnswer(json(done)); await show() } catch (e) { setAnswer(describeError(e)) } finally { setBusy(false) }
   }
+  const people = [...new Map(store.campaign!.sessions.flatMap((s) => s.party).flatMap((e) => (e.sheet ? [[e.id, e.sheet] as const] : [])))]
   const at = (p: string) => `${back}/edit/${p}`
   const link = siteLink(`${back}/edit`)
 
@@ -80,6 +82,12 @@ export function EditCampaign({ store, path, back }: { store: CampaignStore; path
       </ul>}
       <Problem text={error} />
     </section>
+
+    {people.length > 0 && <section>
+      <h3>Photos</h3>
+      <p class="hint">These save straight away. They aren’t listed with the files.</p>
+      <ul class="photos">{people.map(([id, sheet]) => { const photo = store.campaign!.photos.find((p) => p.id === id)?.image; return <li key={id}><Portrait photo={photo} sheet={sheet} large /><div><strong>{sheet.name}</strong><PhotoButtons name={sheet.name} photo={photo} onChange={(image) => store.setPhoto(id, image)} /></div></li> })}</ul>
+    </section>}
 
     {shown && <section>
       <div class="section-head"><h3>Contents</h3><button class="plain" onClick={() => setDraft(json(shown))}>Copy into the changes box</button></div>

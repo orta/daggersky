@@ -7,8 +7,8 @@ import type { Backend, Person, Rec, Scope } from './backend'
 type Did = `did:${string}:${string}`
 const any = (c: Collection) => l.record('any', nsid(c), l.object({}))
 const TYPES = {
-  party: l.space('any', PARTY_SPACE as 'a.b.c', (['campaign', 'branch', 'session', 'seat'] as const).map(any)),
-  gm: l.space('any', GM_SPACE as 'a.b.c', (['campaign', 'branch', 'session', 'note', 'invite', 'seat'] as const).map(any)),
+  party: l.space('any', PARTY_SPACE as 'a.b.c', (['campaign', 'branch', 'session', 'photo', 'seat'] as const).map(any)),
+  gm: l.space('any', GM_SPACE as 'a.b.c', (['campaign', 'branch', 'session', 'note', 'invite', 'photo', 'seat'] as const).map(any)),
 }
 const spaces = new Spaces({ ...(IS_TEST_NETWORK ? { didResolver: await testResolver() } : {}) })
 async function testResolver() {

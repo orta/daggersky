@@ -10,7 +10,7 @@
         "io.orta.daggersky.campaign",
         "io.orta.daggersky.branch",
         "io.orta.daggersky.session",
-        "io.orta.daggersky.seat"
+        "io.orta.daggersky.photo", "io.orta.daggersky.seat"
       ]
     }
   }
