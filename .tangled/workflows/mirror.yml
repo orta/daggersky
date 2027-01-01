@@ -1,0 +1,41 @@
+# Mirrors every branch and tag to github.com/orta/daggersky after each push,
+# so the GitHub copy follows tangled, including force-pushes and deletions.
+#
+# Needs one repository secret, GITHUB_MIRROR_KEY: the private half of an
+# SSH deploy key that has write access on the GitHub repo.
+when:
+  - event: push
+    branch: ["**"]
+    tag: ["**"]
+  - event: manual
+
+engine: microvm
+image: nixos
+
+dependencies:
+  - git
+  - openssh
+
+clone:
+  skip: true
+
+steps:
+  - name: Push branches and tags to GitHub
+    command: |
+      set -euo pipefail
+      work=$(mktemp -d)
+
+      printf '%s\n' "$GITHUB_MIRROR_KEY" > "$work/key"
+      chmod 600 "$work/key"
+      # github.com's ed25519 host key, as listed at https://api.github.com/meta
+      echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$work/known_hosts"
+      export GIT_SSH_COMMAND="ssh -i $work/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$work/known_hosts"
+
+      git clone --mirror https://tangled.org/orta.io/daggersky "$work/repo.git"
+      # Only branches and tags: GitHub refuses pushes to some other refs.
+      # Tags go in a push of their own, after the branches: on todos.at, a tag
+      # pushed alongside a new branch never started GitHub Actions.
+      git -C "$work/repo.git" push --prune git@github.com:orta/daggersky.git \
+        '+refs/heads/*:refs/heads/*'
+      git -C "$work/repo.git" push --prune git@github.com:orta/daggersky.git \
+        '+refs/tags/*:refs/tags/*'
