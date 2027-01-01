@@ -58,7 +58,8 @@ export function App() {
       <header class="top">
         <a class="brand" href="#/"><svg viewBox="0 0 16 26" aria-hidden="true"><path d="M8 0l2.600 9.200L16 11l-5.400 1.800L8 26l-2.600-13.200L0 11l5.400-1.800z" /></svg>{APP_NAME}</a>
         {page === 'invite' && <label class="express"><input type="checkbox" role="switch" checked={express} onChange={(e) => { const on = e.currentTarget.checked; setExpress(on); try { localStorage.setItem(EXPRESS, on ? 'on' : 'off') } catch {} }} />Express</label>}
-        {account && <span class="who">@{account.handle} <button type="button" class="plain" onClick={async () => { await signOut(account).catch(() => {}); setAccount(null); go('/') }}>Sign out</button></span>}
+        {(page === 'c' || page === 'claude') && <a class="home-link" href="#/">Your campaigns</a>}
+        {account && <span class="who"><span>@{account.handle}</span> <button type="button" class="plain" title={`Signed in as @${account.handle}`} onClick={async () => { await signOut(account).catch(() => {}); setAccount(null); go('/') }}>Sign out</button></span>}
       </header>
       {error && <p class="problem banner" role="alert">{error}</p>}
       {body}

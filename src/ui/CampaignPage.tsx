@@ -25,6 +25,9 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
   const store = useMemo(() => new CampaignStore(did === 'local' ? new LocalBackend(campaignKey) : new SpaceBackend(account!, did, campaignKey)), [])
   useStore(store)
   const [dialog, setDialog] = useState<'invite' | 'people' | 'file' | 'about' | ''>('')
+  // On a phone the sessions and tools fold away, so the session itself comes first.
+  const [menu, setMenu] = useState(false)
+  useEffect(() => setMenu(false), [sid, character, edit])
 
   useEffect(() => {
     store.load().then(() => { if (store.campaign && store.role !== 'gm' && store.backend instanceof SpaceBackend) store.backend.takeSeat().catch(() => {}) })
@@ -51,19 +54,28 @@ export function CampaignPage({ did, campaignKey, account, session: sid, characte
 
   return (
     <main class="campaign">
-      <div class="side">
-        <h1>{c.profile.name}</h1>
-        {gm && <div class="side-actions">
-          <button class="primary" onClick={() => setDialog('invite')}>Invite a player</button>
-          {store.backend.people && <button onClick={() => setDialog('people')}>Who can see this</button>}
-          <button onClick={() => setDialog('file')}>Import or export</button>
-          <button onClick={() => go(`${campaignPath(did, campaignKey).slice(1)}/edit`)}>Edit campaign</button>
-          <button onClick={() => setDialog('about')}>Settings</button>
-        </div>}
-        {!gm && c.profile.pitch && <p>{c.profile.pitch}</p>}
-        <Chart campaign={c} did={did} campaignKey={campaignKey} current={edit === undefined ? played?.id : undefined} gm={store.role !== 'player'} />
-        {gm && <p class="save" role="status">{store.save === 'saving' ? 'Saving…' : store.save === 'saved' ? 'All changes saved' : ''}</p>}
-        {store.save === 'failed' && <div class="problem" role="alert">Not saved. {store.saveError} {store.signedOut && <><a href="#/" target="_blank">Sign in from a new tab</a>, so you don’t lose what you’ve changed here. Then: </>} <button onClick={() => store.retry()}>Try again</button></div>}
+      <div class={menu ? 'side open' : 'side'}>
+        <header>
+          <h1>{c.profile.name}</h1>
+          <button class="menu" aria-expanded={menu} aria-controls="campaign-menu" onClick={() => setMenu(!menu)}>{menu ? 'Close' : gm ? 'Menu' : 'Sessions'}</button>
+          {gm && store.save !== 'failed' && <p class="save" role="status">{store.save === 'saving' ? 'Saving…' : store.save === 'saved' ? 'All changes saved' : ''}</p>}
+          {store.save === 'failed' && <div class="problem" role="alert">Not saved. {store.saveError} {store.signedOut && <><a href="#/" target="_blank">Sign in from a new tab</a>, so you don’t lose what you’ve changed here. Then: </>}<button onClick={() => store.retry()}>Try again</button></div>}
+          {!gm && c.profile.pitch && <p>{c.profile.pitch}</p>}
+        </header>
+        <div class="side-body" id="campaign-menu" onClick={(e) => { if ((e.target as Element).closest('a, button')) setMenu(false) }}>
+          <Chart campaign={c} did={did} campaignKey={campaignKey} current={edit === undefined ? played?.id : undefined} gm={store.role !== 'player'} />
+          {gm && <div class="tools">
+            <section><h2>Players</h2>
+              <button onClick={() => setDialog('invite')}>Invite a player</button>
+              {store.backend.people && <button onClick={() => setDialog('people')}>Who can see this</button>}
+            </section>
+            <section><h2>Campaign</h2>
+              <a href={`${campaignPath(did, campaignKey)}/edit`} aria-current={edit !== undefined ? 'page' : undefined}>Edit campaign</a>
+              <button onClick={() => setDialog('file')}>Import or export</button>
+              <button onClick={() => setDialog('about')}>Settings</button>
+            </section>
+          </div>}
+        </div>
       </div>
       <div class="main">
         {edit !== undefined ? <EditCampaign store={store} path={edit} back={campaignPath(did, campaignKey)} />
